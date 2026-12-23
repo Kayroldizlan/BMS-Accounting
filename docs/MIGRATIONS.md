@@ -11,6 +11,7 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230005 | `supabase/migrations/202612230005_phase1_accounting_guards.sql` | Created, not applied to production | Immutability, overlap, and cross-company guards |
 | 202612230006 | `supabase/migrations/202612230006_phase1_accounting_functions.sql` | Created, not applied to production | Posting, reversal, opening balances, period close, ledger, trial balance |
 | 202612230007 | `supabase/migrations/202612230007_phase1_accounting_security.sql` | Created, not applied to production | Phase 1 row-level security |
+| 202612230008 | `supabase/migrations/202612230008_phase1_hardening.sql` | Created, not applied to production | Permission separation, search path, ledger filters, and period-close order |
 
 ## Planned, not created
 

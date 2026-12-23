@@ -53,3 +53,10 @@
 - Source documents and report screens were not built.
 - `pending_approval` was not added because no approval architecture exists.
 - The Phase 1 completion report is in `docs/PHASE1_REPORT.md`.
+
+## 2026-12-23 — Phase 1 hardening
+
+- Stream SQL into `psql` so the GitHub Actions database test does not require the postgres OS user to read the workspace.
+- Separate `journal.post`, `journal.reverse`, and `opening_balance.post` so each posting path checks its own permission.
+- Tighten security-definer search paths, ledger company filters, opening-balance dating, and sequential period close.
+- Add tests for those permission and accounting checks.

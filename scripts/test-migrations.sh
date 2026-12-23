@@ -14,19 +14,28 @@ if ! sudo -u postgres psql -c "SELECT 1" >/dev/null 2>&1; then
   sudo service postgresql start || true
 fi
 
+# Read SQL as the invoking user and stream it to psql. The postgres OS user
+# cannot read the GitHub Actions workspace, so psql -f fails with permission denied.
+run_sql() {
+  local database="$1"
+  local file="$2"
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d "$database" < "$file"
+}
+
 sudo -u postgres psql -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS ${DB_NAME};"
 sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${DB_NAME};"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/tests/sql/supabase_stub.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230001_phase0_foundation.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230002_phase0_security.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/tests/sql/rls_assertions.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230004_phase1_accounting_schema.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230005_phase1_accounting_guards.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230006_phase1_accounting_functions.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/supabase/migrations/202612230007_phase1_accounting_security.sql"
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/tests/sql/phase1_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/supabase_stub.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230001_phase0_foundation.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230002_phase0_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/rls_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230004_phase1_accounting_schema.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230005_phase1_accounting_guards.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230006_phase1_accounting_functions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230007_phase1_accounting_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230008_phase1_hardening.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_assertions.sql"
 
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "${ROOT}/tests/sql/phase1_concurrency.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
 set +e
 sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false); SELECT public.post_journal('dddddddd-dddd-dddd-dddd-dddddddddddd');" >/tmp/phase1-post-a.log 2>&1 &
 pid_a=$!

@@ -7,6 +7,8 @@ describe("permissions", () => {
     expect(roleHasPermission("accountant", "journal.post")).toBe(true);
     expect(roleHasPermission("accountant", "journal.reverse")).toBe(true);
     expect(roleHasPermission("accountant", "period.close")).toBe(true);
+    expect(roleHasPermission("accountant", "opening_balance.post")).toBe(true);
+    expect(roleHasPermission("accountant", "period.reopen")).toBe(false);
   });
 
   it("stops a bookkeeper from posting", () => {

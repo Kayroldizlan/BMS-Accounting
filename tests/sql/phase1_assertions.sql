@@ -435,6 +435,178 @@ SELECT public.reopen_fiscal_period(id)
 FROM public.fiscal_periods
 WHERE company_id = (SELECT company_a FROM p1) AND period_number = 1;
 
+-- Permission separation and accounting integrity after hardening.
+RESET ROLE;
+
+INSERT INTO public.roles (code, name, description) VALUES
+  ('opening_clerk', 'Opening clerk', 'Test role with opening balance permission only'),
+  ('reversal_clerk', 'Reversal clerk', 'Test role with reversal permission only'),
+  ('close_clerk', 'Close clerk', 'Test role with period close permission only');
+
+INSERT INTO public.role_permissions (role_code, permission_code) VALUES
+  ('opening_clerk', 'opening_balance.post'),
+  ('opening_clerk', 'report.read'),
+  ('reversal_clerk', 'journal.reverse'),
+  ('reversal_clerk', 'journal.read'),
+  ('close_clerk', 'period.close'),
+  ('close_clerk', 'period.read');
+
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('abababab-abab-abab-abab-abababababab', 'opening@example.test', '{"full_name":"Opening"}'),
+  ('acacacac-acac-acac-acac-acacacacacac', 'reversal@example.test', '{"full_name":"Reversal"}'),
+  ('adadadad-adad-adad-adad-adadadadadad', 'closer@example.test', '{"full_name":"Closer"}');
+
+INSERT INTO public.memberships (company_id, user_id, role_code, status)
+SELECT company_a, 'abababab-abab-abab-abab-abababababab'::uuid, 'opening_clerk', 'active' FROM p1
+UNION ALL
+SELECT company_a, 'acacacac-acac-acac-acac-acacacacacac'::uuid, 'reversal_clerk', 'active' FROM p1
+UNION ALL
+SELECT company_a, 'adadadad-adad-adad-adad-adadadadadad'::uuid, 'close_clerk', 'active' FROM p1;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+
+INSERT INTO public.journal_entries (company_id, journal_date, description, source_type, created_by)
+VALUES ((SELECT company_a FROM p1), '2026-04-01', 'Manual opening draft', 'opening_balance', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.post_journal(id) FROM public.journal_entries WHERE description = 'Manual opening draft';
+    RAISE EXCEPTION 'manual post of an opening journal should have failed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM = 'manual post of an opening journal should have failed' THEN RAISE; END IF;
+  END;
+END;
+$$;
+SELECT public.cancel_draft_journal(id) FROM public.journal_entries WHERE description = 'Manual opening draft';
+
+RESET ROLE;
+ALTER TABLE p1 ADD COLUMN may_sale_id uuid;
+UPDATE p1 SET may_sale_id = (
+  SELECT id FROM public.journal_entries WHERE company_id = company_a AND description = 'May sale'
+);
+GRANT SELECT ON p1 TO authenticated;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'abababab-abab-abab-abab-abababababab', false);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.post_journal((SELECT may_sale_id FROM p1));
+    RAISE EXCEPTION 'opening clerk manual post should have failed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM = 'opening clerk manual post should have failed' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.post_opening_balances(
+      (SELECT company_a FROM p1),
+      (SELECT id FROM public.fiscal_years WHERE company_id = (SELECT company_a FROM p1)),
+      '2026-04-02',
+      jsonb_build_array(
+        jsonb_build_object('account_id', (SELECT id FROM public.chart_of_accounts WHERE company_id = (SELECT company_a FROM p1) AND code = '1000'), 'debit', '1', 'credit', '0'),
+        jsonb_build_object('account_id', (SELECT id FROM public.chart_of_accounts WHERE company_id = (SELECT company_a FROM p1) AND code = '3000'), 'debit', '0', 'credit', '1')
+      )
+    );
+    RAISE EXCEPTION 'opening balance on the wrong date should have failed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM = 'opening balance on the wrong date should have failed' THEN RAISE; END IF;
+  END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'acacacac-acac-acac-acac-acacacacacac', false);
+SELECT public.reverse_journal((SELECT may_sale_id FROM p1), '2026-05-06', 'May sale reversed by reversal clerk');
+SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+
+DO $$
+DECLARE
+  v_cash numeric(20,4);
+  v_debit numeric(20,4);
+  v_credit numeric(20,4);
+  v_opening numeric(20,4);
+  v_closing numeric(20,4);
+BEGIN
+  SELECT COALESCE(sum(closing_debit), 0), COALESCE(sum(closing_credit), 0)
+    INTO v_debit, v_credit
+  FROM public.trial_balance(
+    (SELECT company_a FROM p1),
+    '2026-05-31',
+    NULL,
+    NULL
+  );
+  IF v_debit <> v_credit THEN
+    RAISE EXCEPTION 'as-of trial balance does not balance: % %', v_debit, v_credit;
+  END IF;
+
+  SELECT closing_debit INTO v_cash
+  FROM public.trial_balance((SELECT company_a FROM p1), '2026-05-31', NULL, NULL)
+  WHERE account_code = '1000';
+  IF v_cash <> 200.0000 THEN
+    RAISE EXCEPTION 'cash after reversing the May sale expected 200, got %', v_cash;
+  END IF;
+
+  SELECT opening_balance, closing_balance
+    INTO v_opening, v_closing
+  FROM public.general_ledger(
+    (SELECT company_a FROM p1),
+    (SELECT id FROM public.chart_of_accounts WHERE company_id = (SELECT company_a FROM p1) AND code = '1000'),
+    NULL, NULL, NULL,
+    (SELECT id FROM public.fiscal_periods WHERE company_id = (SELECT company_a FROM p1) AND period_number = 2),
+    NULL, NULL
+  )
+  ORDER BY journal_date DESC, journal_number DESC
+  LIMIT 1;
+
+  IF v_opening <> 200.0000 OR v_closing <> 200.0000 THEN
+    RAISE EXCEPTION 'May cash ledger expected opening and closing 200, got % %', v_opening, v_closing;
+  END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+SELECT public.cancel_draft_journal(id) FROM public.journal_entries WHERE description = 'After close';
+SELECT public.close_fiscal_period(id)
+FROM public.fiscal_periods
+WHERE company_id = (SELECT company_a FROM p1) AND period_number = 1;
+
+SELECT set_config('request.jwt.claim.sub', 'adadadad-adad-adad-adad-adadadadadad', false);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.reopen_fiscal_period(
+      (SELECT id FROM public.fiscal_periods WHERE company_id = (SELECT company_a FROM p1) AND period_number = 1)
+    );
+    RAISE EXCEPTION 'close clerk reopen should have failed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM = 'close clerk reopen should have failed' THEN RAISE; END IF;
+  END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', false);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.general_ledger((SELECT company_b FROM p1), NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    -- Company B owner may read company B. The isolation check is company A reading company B.
+  END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', false);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM count(*) FROM public.general_ledger(
+      (SELECT company_b FROM p1), NULL, NULL, NULL, NULL, NULL, NULL, NULL
+    );
+    RAISE EXCEPTION 'cross-company ledger should have failed';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM = 'cross-company ledger should have failed' THEN RAISE; END IF;
+  END;
+END;
+$$;
+
 -- Cross-company journal read isolation.
 DO $$
 DECLARE
