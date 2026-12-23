@@ -15,7 +15,8 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230009 | `supabase/migrations/202612230009_phase2_ar_schema.sql` | Created, not applied to production | AR master data, sales documents, receipts, openings, and MyInvois submission records |
 | 202612230010 | `supabase/migrations/202612230010_phase2_ar_functions.sql` | Created, not applied to production | AR calculations, posting, allocation, statements, aging, and MyInvois queue |
 | 202612230011 | `supabase/migrations/202612230011_phase2_ar_security.sql` | Created, not applied to production | AR row-level security and posted-document immutability |
-| 202612230012 | `supabase/migrations/202612230012_phase2_1_ar_hardening.sql` | Created, not applied to production | Sales order fulfilment records and explicit credit-limit semantics |
+| 202612230012 | `supabase/migrations/202612230012_phase2_1_ar_hardening.sql` | Created, not applied to production | Sales order fulfilment records, audited conversion of Phase 2 zero credit limits, and explicit credit-limit semantics |
+| 202612230013 | `supabase/migrations/202612230013_phase2_1_remediation.sql` | Created, not applied to production | Fulfilment idempotency conflict checks and credit-position reporting |
 
 ## Planned, not created
 

@@ -41,4 +41,12 @@ Customer credit limits:
 - `0` means no credit is allowed.
 - A positive amount is the maximum exposure.
 
-Exposure is open invoice and unlinked debit-note balances, minus unallocated posted receipts. An authorized override requires `ar.credit.override` and an audit reason.
+Credit exposure is kept separate from payment:
+
+- Outstanding receivables are posted invoice balances and unlinked debit-note balances.
+- Unallocated advances are posted receipts that have not been allocated. These are the available prepaid funds.
+- Allocated receipts have already reduced invoice outstanding. They are not subtracted again.
+- Credit exposure is outstanding receivables minus available prepaid funds.
+- Remaining credit is the configured limit minus credit exposure. A `NULL` limit has no remaining-credit ceiling.
+
+A zero limit permits a sale only when available prepaid funds keep credit exposure at or below zero. That cash-backed sale is not an extension of credit. The invoice stays outstanding until the advance is allocated. An allocated receipt cannot fund a later sale. An authorized override requires `ar.credit.override` and an audit reason. An accountant cannot override.

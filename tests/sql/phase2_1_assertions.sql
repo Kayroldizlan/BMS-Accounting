@@ -31,6 +31,15 @@ BEGIN
   IF v_limit IS NOT NULL THEN
     RAISE EXCEPTION 'legacy zero credit limit was not converted to NULL, got %', v_limit;
   END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.customer_credit_limit_conversions
+    WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2))
+      AND original_credit_limit = 0
+      AND converted_credit_limit IS NULL
+  ) THEN
+    RAISE EXCEPTION 'legacy zero credit limit conversion was not recorded';
+  END IF;
 END;
 $$;
 
@@ -233,44 +242,101 @@ BEGIN
 END;
 $$;
 
+CREATE TEMP TABLE fulfil_guard AS
+SELECT
+  o.id AS order_id,
+  l.id AS line_id,
+  l.fulfilled_quantity,
+  (SELECT count(*) FROM public.sales_order_fulfilments f WHERE f.order_id = o.id) AS fulfilment_count
+FROM public.sales_orders o
+JOIN public.sales_order_lines l ON l.order_id = o.id
+WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2026-12-25';
+GRANT SELECT ON fulfil_guard TO authenticated;
+
 SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000005', false);
 DO $$
+DECLARE
+  v_error text;
 BEGIN
   BEGIN
     PERFORM public.fulfil_sales_order(
-      (SELECT id FROM public.sales_orders WHERE company_id = (SELECT company_a FROM p2) AND order_date = '2026-12-25'),
+      (SELECT order_id FROM fulfil_guard),
       '2026-12-25',
       jsonb_build_array(jsonb_build_object(
-        'order_line_id', (
-          SELECT l.id FROM public.sales_order_lines l
-          JOIN public.sales_orders o ON o.id = l.order_id
-          WHERE o.order_date = '2026-12-25'
-        ),
+        'order_line_id', (SELECT line_id FROM fulfil_guard),
         'quantity', '1'
       )),
       NULL
     );
     RAISE EXCEPTION 'unauthorized fulfilment should have failed';
   EXCEPTION WHEN others THEN
-    IF SQLERRM = 'unauthorized fulfilment should have failed' THEN RAISE; END IF;
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'unauthorized fulfilment should have failed' THEN RAISE; END IF;
+    IF v_error <> 'permission denied: ar.order.create' THEN
+      RAISE EXCEPTION 'unauthorized fulfilment failed for the wrong reason: %', v_error;
+    END IF;
   END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false);
+DO $$
+BEGIN
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = (SELECT line_id FROM fulfil_guard))
+     <> (SELECT fulfilled_quantity FROM fulfil_guard) THEN
+    RAISE EXCEPTION 'unauthorized fulfilment changed the fulfilled quantity';
+  END IF;
+  IF (SELECT count(*) FROM public.sales_order_fulfilments WHERE order_id = (SELECT order_id FROM fulfil_guard))
+     <> (SELECT fulfilment_count FROM fulfil_guard) THEN
+    RAISE EXCEPTION 'unauthorized fulfilment created a fulfilment record';
+  END IF;
 END;
 $$;
 
 SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000003', false);
 DO $$
+DECLARE
+  v_error text;
 BEGIN
   BEGIN
     PERFORM public.fulfil_sales_order(
-      (SELECT id FROM public.sales_orders WHERE order_date = '2026-12-25' LIMIT 1),
+      (SELECT order_id FROM fulfil_guard),
       '2026-12-25',
-      '[{"order_line_id":"00000000-0000-4000-8000-000000000097","quantity":"1"}]'::jsonb,
+      jsonb_build_array(jsonb_build_object(
+        'order_line_id', (SELECT line_id FROM fulfil_guard),
+        'quantity', '1'
+      )),
       NULL
     );
     RAISE EXCEPTION 'cross-company fulfilment should have failed';
   EXCEPTION WHEN others THEN
-    IF SQLERRM = 'cross-company fulfilment should have failed' THEN RAISE; END IF;
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'cross-company fulfilment should have failed' THEN RAISE; END IF;
+    IF v_error <> 'permission denied: ar.order.create' THEN
+      RAISE EXCEPTION 'cross-company fulfilment failed for the wrong reason: %', v_error;
+    END IF;
   END;
+
+  IF EXISTS (
+    SELECT 1 FROM public.sales_order_fulfilments
+    WHERE order_id = (SELECT order_id FROM fulfil_guard)
+  ) THEN
+    RAISE EXCEPTION 'Phase Two B can read a Phase Two A fulfilment';
+  END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false);
+DO $$
+BEGIN
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = (SELECT line_id FROM fulfil_guard))
+     <> (SELECT fulfilled_quantity FROM fulfil_guard) THEN
+    RAISE EXCEPTION 'cross-company fulfilment changed Phase Two A quantity';
+  END IF;
+  IF (SELECT count(*) FROM public.sales_order_fulfilments WHERE order_id = (SELECT order_id FROM fulfil_guard))
+     <> (SELECT fulfilment_count FROM fulfil_guard) THEN
+    RAISE EXCEPTION 'cross-company fulfilment created a Phase Two A fulfilment';
+  END IF;
 END;
 $$;
 
@@ -426,6 +492,543 @@ BEGIN
   SELECT count(*) INTO v_audit FROM public.audit_events WHERE action = 'credit.override';
   IF v_audit < 1 THEN
     RAISE EXCEPTION 'authorized credit override was not audited';
+  END IF;
+END;
+$$;
+
+-- Idempotent fulfilment must match the original order, lines, and quantities.
+SELECT public.create_sales_order(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-02',
+  '[{"description":"Idempotent A","quantity":"8","unit_price":"5"},{"description":"Idempotent B","quantity":"8","unit_price":"5"}]'::jsonb
+);
+SELECT public.create_sales_order(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-03',
+  '[{"description":"Other order","quantity":"4","unit_price":"5"}]'::jsonb
+);
+
+DO $$
+DECLARE
+  v_order uuid;
+  v_line_a uuid;
+  v_line_b uuid;
+  v_other_order uuid;
+  v_other_line uuid;
+  v_first uuid;
+  v_again uuid;
+  v_second uuid;
+  v_error text;
+  v_count integer;
+BEGIN
+  SELECT o.id INTO v_order
+  FROM public.sales_orders o
+  WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2027-01-02';
+  SELECT id INTO v_line_a FROM public.sales_order_lines WHERE order_id = v_order AND description = 'Idempotent A';
+  SELECT id INTO v_line_b FROM public.sales_order_lines WHERE order_id = v_order AND description = 'Idempotent B';
+  SELECT o.id, l.id INTO v_other_order, v_other_line
+  FROM public.sales_orders o
+  JOIN public.sales_order_lines l ON l.order_id = o.id
+  WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2027-01-03';
+
+  v_first := public.fulfil_sales_order(
+    v_order, '2027-01-02',
+    jsonb_build_array(
+      jsonb_build_object('order_line_id', v_line_b, 'quantity', '2'),
+      jsonb_build_object('order_line_id', v_line_a, 'quantity', '1')
+    ),
+    'idem-same-1'
+  );
+  v_again := public.fulfil_sales_order(
+    v_order, '2027-01-02',
+    jsonb_build_array(
+      jsonb_build_object('order_line_id', v_line_a, 'quantity', '1.0000'),
+      jsonb_build_object('order_line_id', v_line_b, 'quantity', '2')
+    ),
+    'idem-same-1'
+  );
+  IF v_again <> v_first THEN
+    RAISE EXCEPTION 'same idempotency key and payload did not return the original fulfilment';
+  END IF;
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line_a) <> 1
+     OR (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line_b) <> 2 THEN
+    RAISE EXCEPTION 'idempotent retry changed fulfilled quantities';
+  END IF;
+
+  BEGIN
+    PERFORM public.fulfil_sales_order(
+      v_order, '2027-01-02',
+      jsonb_build_array(
+        jsonb_build_object('order_line_id', v_line_a, 'quantity', '3'),
+        jsonb_build_object('order_line_id', v_line_b, 'quantity', '2')
+      ),
+      'idem-same-1'
+    );
+    RAISE EXCEPTION 'changed fulfilment quantity should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'changed fulfilment quantity should have failed' THEN RAISE; END IF;
+    IF v_error <> 'fulfilment idempotency conflict' THEN
+      RAISE EXCEPTION 'changed quantity failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+
+  BEGIN
+    PERFORM public.fulfil_sales_order(
+      v_order, '2027-01-02',
+      jsonb_build_array(jsonb_build_object('order_line_id', v_line_a, 'quantity', '1')),
+      'idem-same-1'
+    );
+    RAISE EXCEPTION 'changed fulfilment line should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'changed fulfilment line should have failed' THEN RAISE; END IF;
+    IF v_error <> 'fulfilment idempotency conflict' THEN
+      RAISE EXCEPTION 'changed line failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+
+  BEGIN
+    PERFORM public.fulfil_sales_order(
+      v_other_order, '2027-01-03',
+      jsonb_build_array(jsonb_build_object('order_line_id', v_other_line, 'quantity', '1')),
+      'idem-same-1'
+    );
+    RAISE EXCEPTION 'changed fulfilment order should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'changed fulfilment order should have failed' THEN RAISE; END IF;
+    IF v_error <> 'fulfilment idempotency conflict' THEN
+      RAISE EXCEPTION 'changed order failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+
+  v_second := public.fulfil_sales_order(
+    v_order, '2027-01-02',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line_a, 'quantity', '1')),
+    'idem-other-1'
+  );
+  IF v_second = v_first THEN
+    RAISE EXCEPTION 'different idempotency keys returned the same fulfilment';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.sales_order_fulfilments WHERE order_id = v_order;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'expected two fulfilments after distinct keys, got %', v_count;
+  END IF;
+  IF (SELECT request_hash FROM public.sales_order_fulfilments WHERE id = v_first) IS NULL THEN
+    RAISE EXCEPTION 'fulfilment request hash was not stored';
+  END IF;
+END;
+$$;
+
+-- Credit position distinguishes receivables, advances, allocations, and exposure.
+SELECT public.create_customer(
+  (SELECT company_a FROM p2), 'CZSHORT', 'Short advance', 'business', 'local', NULL, 'MYR',
+  NULL, NULL, NULL, NULL, NULL, NULL, 0
+);
+SELECT public.create_customer(
+  (SELECT company_a FROM p2), 'CZALLOC', 'Allocated advance', 'business', 'local', NULL, 'MYR',
+  NULL, NULL, NULL, NULL, NULL, NULL, 0
+);
+SELECT public.create_customer(
+  (SELECT company_a FROM p2), 'CPART', 'Partial payment', 'business', 'local', NULL, 'MYR',
+  NULL, NULL, NULL, NULL, NULL, NULL, 100
+);
+
+SELECT public.create_customer_receipt(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', 'bank', 4, 'MYR', 1
+);
+SELECT public.post_customer_receipt(id)
+FROM public.customer_receipts
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2));
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', '2027-02-03', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"Short advance sale","quantity":"1","unit_price":"10"}]'::jsonb
+);
+
+DO $$
+DECLARE
+  v_error text;
+  v_invoice uuid;
+  v_position jsonb;
+BEGIN
+  SELECT id INTO v_invoice FROM public.sales_invoices
+  WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2));
+  v_position := public.ar_credit_position(
+    (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2))
+  );
+  IF (v_position ->> 'available_prepaid_funds')::numeric <> 4
+     OR (v_position ->> 'outstanding_receivables')::numeric <> 0
+     OR (v_position ->> 'credit_exposure')::numeric <> -4 THEN
+    RAISE EXCEPTION 'short advance position was unexpected: %', v_position;
+  END IF;
+  BEGIN
+    PERFORM public.post_sales_invoice(v_invoice);
+    RAISE EXCEPTION 'insufficient advance should have blocked posting';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'insufficient advance should have blocked posting' THEN RAISE; END IF;
+    IF v_error <> 'invoice exceeds the customer credit limit' THEN
+      RAISE EXCEPTION 'insufficient advance failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+  IF (SELECT status FROM public.sales_invoices WHERE id = v_invoice) <> 'draft' THEN
+    RAISE EXCEPTION 'blocked invoice was posted';
+  END IF;
+  IF (SELECT unallocated_amount FROM public.customer_receipts
+      WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZSHORT' AND company_id = (SELECT company_a FROM p2))) <> 4 THEN
+    RAISE EXCEPTION 'blocked posting changed the unallocated advance';
+  END IF;
+END;
+$$;
+
+SELECT public.create_customer_receipt(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', 'bank', 20, 'MYR', 1
+);
+SELECT public.post_customer_receipt(id)
+FROM public.customer_receipts
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2));
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', '2027-02-03', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"Prepaid sale","quantity":"1","unit_price":"20"}]'::jsonb
+);
+SELECT public.post_sales_invoice(id)
+FROM public.sales_invoices
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2))
+  AND status = 'draft';
+
+DO $$
+DECLARE
+  v_invoice uuid;
+  v_position jsonb;
+BEGIN
+  SELECT id INTO v_invoice FROM public.sales_invoices
+  WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2))
+    AND status = 'posted';
+  IF (SELECT outstanding_amount FROM public.sales_invoices WHERE id = v_invoice) <> 20 THEN
+    RAISE EXCEPTION 'unallocated advance was treated as invoice payment';
+  END IF;
+  v_position := public.ar_credit_position(
+    (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2))
+  );
+  IF (v_position ->> 'outstanding_receivables')::numeric <> 20
+     OR (v_position ->> 'unallocated_advances')::numeric <> 20
+     OR (v_position ->> 'allocated_receipts')::numeric <> 0
+     OR (v_position ->> 'credit_exposure')::numeric <> 0 THEN
+    RAISE EXCEPTION 'prepaid sale position was unexpected: %', v_position;
+  END IF;
+END;
+$$;
+
+SELECT public.allocate_customer_receipt(
+  (SELECT id FROM public.customer_receipts WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2)) AND status = 'posted'),
+  (SELECT id FROM public.sales_invoices WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2)) AND status = 'posted'),
+  20
+);
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-05', '2027-02-04', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"After allocation","quantity":"1","unit_price":"5"}]'::jsonb
+);
+
+DO $$
+DECLARE
+  v_error text;
+  v_position jsonb;
+BEGIN
+  v_position := public.ar_credit_position(
+    (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2))
+  );
+  IF (v_position ->> 'outstanding_receivables')::numeric <> 0
+     OR (v_position ->> 'unallocated_advances')::numeric <> 0
+     OR (v_position ->> 'allocated_receipts')::numeric <> 20
+     OR (v_position ->> 'credit_exposure')::numeric <> 0 THEN
+    RAISE EXCEPTION 'allocated receipt position was unexpected: %', v_position;
+  END IF;
+  BEGIN
+    PERFORM public.post_sales_invoice(id)
+    FROM public.sales_invoices
+    WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CZALLOC' AND company_id = (SELECT company_a FROM p2))
+      AND status = 'draft';
+    RAISE EXCEPTION 'allocated receipt should not fund a later credit sale';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'allocated receipt should not fund a later credit sale' THEN RAISE; END IF;
+    IF v_error <> 'invoice exceeds the customer credit limit' THEN
+      RAISE EXCEPTION 'allocated receipt failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+END;
+$$;
+
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', '2027-02-03', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"Partial","quantity":"1","unit_price":"100"}]'::jsonb
+);
+SELECT public.post_sales_invoice(id)
+FROM public.sales_invoices
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2))
+  AND status = 'draft';
+SELECT public.create_customer_receipt(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-04', 'bank', 40, 'MYR', 1
+);
+SELECT public.post_customer_receipt(id)
+FROM public.customer_receipts
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2));
+SELECT public.allocate_customer_receipt(
+  (SELECT id FROM public.customer_receipts WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2))),
+  (SELECT id FROM public.sales_invoices WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2)) AND status = 'posted'),
+  40
+);
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-05', '2027-02-04', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"Uses remaining credit","quantity":"1","unit_price":"40"}]'::jsonb
+);
+SELECT public.post_sales_invoice(id)
+FROM public.sales_invoices
+WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2))
+  AND invoice_date = '2027-01-05';
+SELECT public.create_sales_invoice(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-06', '2027-02-05', 'MYR', 1, 'exclusive', 0,
+  '[{"description":"Above remaining credit","quantity":"1","unit_price":"1"}]'::jsonb
+);
+
+DO $$
+DECLARE
+  v_error text;
+  v_position jsonb;
+BEGIN
+  v_position := public.ar_credit_position(
+    (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2))
+  );
+  IF (v_position ->> 'outstanding_receivables')::numeric <> 100
+     OR (v_position ->> 'allocated_receipts')::numeric <> 40
+     OR (v_position ->> 'credit_exposure')::numeric <> 100
+     OR (v_position ->> 'remaining_credit')::numeric <> 0 THEN
+    RAISE EXCEPTION 'partial payment position was unexpected: %', v_position;
+  END IF;
+  BEGIN
+    PERFORM public.post_sales_invoice(id)
+    FROM public.sales_invoices
+    WHERE customer_id = (SELECT id FROM public.customers WHERE customer_code = 'CPART' AND company_id = (SELECT company_a FROM p2))
+      AND invoice_date = '2027-01-06';
+    RAISE EXCEPTION 'amount above remaining credit should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'amount above remaining credit should have failed' THEN RAISE; END IF;
+    IF v_error <> 'invoice exceeds the customer credit limit' THEN
+      RAISE EXCEPTION 'remaining credit failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+  IF EXISTS (
+    SELECT 1 FROM public.role_permissions
+    WHERE role_code = 'accountant' AND permission_code = 'ar.credit.override'
+  ) THEN
+    RAISE EXCEPTION 'accountant can override a credit limit';
+  END IF;
+END;
+$$;
+
+-- Fulfilment reversal quantities and statuses.
+SELECT public.create_sales_order(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-07',
+  '[{"description":"Reverse full","quantity":"5","unit_price":"5"}]'::jsonb
+);
+SELECT public.create_sales_order(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-08',
+  '[{"description":"Reverse partial","quantity":"10","unit_price":"5"}]'::jsonb
+);
+SELECT public.create_sales_order(
+  (SELECT company_a FROM p2),
+  (SELECT id FROM public.customers WHERE customer_code = 'C001' AND company_id = (SELECT company_a FROM p2)),
+  '2027-01-09',
+  '[{"description":"Reverse invoiced","quantity":"10","unit_price":"5"}]'::jsonb
+);
+
+DO $$
+DECLARE
+  v_order uuid;
+  v_line uuid;
+  v_fulfilment uuid;
+  v_second uuid;
+  v_error text;
+BEGIN
+  SELECT o.id, l.id INTO v_order, v_line
+  FROM public.sales_orders o JOIN public.sales_order_lines l ON l.order_id = o.id
+  WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2027-01-07';
+  v_fulfilment := public.fulfil_sales_order(
+    v_order, '2027-01-07',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '5')),
+    'reverse-full-1'
+  );
+  PERFORM public.reverse_sales_order_fulfilment(v_fulfilment, 'entered in error');
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 0
+     OR (SELECT quantity - fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 5
+     OR (SELECT fulfilment_status FROM public.sales_orders WHERE id = v_order) <> 'unfulfilled'
+     OR (SELECT status FROM public.sales_order_fulfilments WHERE id = v_fulfilment) <> 'reversed'
+     OR (SELECT invoiced_quantity FROM public.sales_order_lines WHERE id = v_line) <> 0 THEN
+    RAISE EXCEPTION 'full fulfilment reversal left incorrect quantities or status';
+  END IF;
+  BEGIN
+    PERFORM public.reverse_sales_order_fulfilment(v_fulfilment, 'again');
+    RAISE EXCEPTION 'second reversal should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'second reversal should have failed' THEN RAISE; END IF;
+    IF v_error <> 'only a posted fulfilment can be reversed' THEN
+      RAISE EXCEPTION 'second reversal failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+
+  SELECT o.id, l.id INTO v_order, v_line
+  FROM public.sales_orders o JOIN public.sales_order_lines l ON l.order_id = o.id
+  WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2027-01-08';
+  PERFORM public.fulfil_sales_order(
+    v_order, '2027-01-08',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '4')),
+    'reverse-partial-1'
+  );
+  v_fulfilment := public.fulfil_sales_order(
+    v_order, '2027-01-08',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '3')),
+    'reverse-partial-2'
+  );
+  IF (SELECT fulfilment_status FROM public.sales_orders WHERE id = v_order) <> 'partial' THEN
+    RAISE EXCEPTION 'partial fulfilment status was not partial';
+  END IF;
+  PERFORM public.reverse_sales_order_fulfilment(v_fulfilment, 'partial correction');
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 4
+     OR (SELECT quantity - fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 6
+     OR (SELECT fulfilment_status FROM public.sales_orders WHERE id = v_order) <> 'partial' THEN
+    RAISE EXCEPTION 'partial fulfilment reversal left incorrect quantities or status';
+  END IF;
+
+  SELECT o.id, l.id INTO v_order, v_line
+  FROM public.sales_orders o JOIN public.sales_order_lines l ON l.order_id = o.id
+  WHERE o.company_id = (SELECT company_a FROM p2) AND o.order_date = '2027-01-09';
+  v_fulfilment := public.fulfil_sales_order(
+    v_order, '2027-01-09',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '4')),
+    'reverse-invoice-1'
+  );
+  v_second := public.fulfil_sales_order(
+    v_order, '2027-01-09',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '4')),
+    'reverse-invoice-2'
+  );
+  PERFORM public.create_invoice_from_order(
+    v_order, '2027-01-09',
+    jsonb_build_array(jsonb_build_object('order_line_id', v_line, 'quantity', '3'))
+  );
+  IF (SELECT invoiced_quantity FROM public.sales_order_lines WHERE id = v_line) <> 3
+     OR (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 8 THEN
+    RAISE EXCEPTION 'invoice from order changed fulfilment unexpectedly';
+  END IF;
+
+  PERFORM public.reverse_sales_order_fulfilment(v_second, 'still above invoiced quantity');
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 4
+     OR (SELECT invoiced_quantity FROM public.sales_order_lines WHERE id = v_line) <> 3
+     OR (SELECT fulfilment_status FROM public.sales_orders WHERE id = v_order) <> 'partial' THEN
+    RAISE EXCEPTION 'reversal above invoiced quantity left incorrect quantities';
+  END IF;
+
+  BEGIN
+    PERFORM public.reverse_sales_order_fulfilment(v_fulfilment, 'would fall below invoiced');
+    RAISE EXCEPTION 'reversal below invoiced quantity should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'reversal below invoiced quantity should have failed' THEN RAISE; END IF;
+    IF v_error <> 'fulfilment cannot be reversed below the invoiced quantity' THEN
+      RAISE EXCEPTION 'below-invoice reversal failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+  IF (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = v_line) <> 4
+     OR (SELECT status FROM public.sales_order_fulfilments WHERE id = v_fulfilment) <> 'posted' THEN
+    RAISE EXCEPTION 'rejected reversal changed fulfilment quantities or status';
+  END IF;
+END;
+$$;
+
+CREATE TEMP TABLE reversal_guard AS
+SELECT f.id AS fulfilment_id, f.order_id, l.id AS line_id, l.fulfilled_quantity
+FROM public.sales_order_fulfilments f
+JOIN public.sales_order_lines l ON l.order_id = f.order_id
+WHERE f.company_id = (SELECT company_a FROM p2)
+  AND f.idempotency_key = 'reverse-invoice-1';
+GRANT SELECT ON reversal_guard TO authenticated;
+
+SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000005', false);
+DO $$
+DECLARE
+  v_error text;
+BEGIN
+  BEGIN
+    PERFORM public.reverse_sales_order_fulfilment((SELECT fulfilment_id FROM reversal_guard), 'viewer reversal');
+    RAISE EXCEPTION 'unauthorized reversal should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'unauthorized reversal should have failed' THEN RAISE; END IF;
+    IF v_error <> 'permission denied: ar.order.create' THEN
+      RAISE EXCEPTION 'unauthorized reversal failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000003', false);
+DO $$
+DECLARE
+  v_error text;
+BEGIN
+  BEGIN
+    PERFORM public.reverse_sales_order_fulfilment((SELECT fulfilment_id FROM reversal_guard), 'other company');
+    RAISE EXCEPTION 'cross-company reversal should have failed';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_error = MESSAGE_TEXT;
+    IF v_error = 'cross-company reversal should have failed' THEN RAISE; END IF;
+    IF v_error <> 'permission denied: ar.order.create' THEN
+      RAISE EXCEPTION 'cross-company reversal failed for the wrong reason: %', v_error;
+    END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM public.sales_order_fulfilments WHERE id = (SELECT fulfilment_id FROM reversal_guard)) THEN
+    RAISE EXCEPTION 'Phase Two B can read a Phase Two A fulfilment';
+  END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false);
+DO $$
+BEGIN
+  IF (SELECT status FROM public.sales_order_fulfilments WHERE id = (SELECT fulfilment_id FROM reversal_guard)) <> 'posted'
+     OR (SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = (SELECT line_id FROM reversal_guard))
+        <> (SELECT fulfilled_quantity FROM reversal_guard) THEN
+    RAISE EXCEPTION 'rejected reversal changed the posted fulfilment';
+  END IF;
+  IF (SELECT count(*) FROM public.journal_entries WHERE source_type = 'sales_order_fulfilment') <> 0 THEN
+    RAISE EXCEPTION 'fulfilment created a journal';
   END IF;
 END;
 $$;

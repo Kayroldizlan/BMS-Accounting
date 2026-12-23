@@ -1,6 +1,7 @@
 -- Phase 2.1 Accounts Receivable hardening.
 -- Historical Phase 0, Phase 1, and Phase 2 migrations are not modified.
--- Existing credit_limit = 0 meant "no limit configured". Those rows become NULL.
+-- Phase 2 stored credit_limit = 0 as the unconfigured default, and the Phase 2
+-- posting check ignored a zero limit. Those rows are recorded and then become NULL.
 -- After this migration, NULL means no limit, 0 means no credit, and a positive amount is the maximum exposure.
 
 ALTER TABLE public.customer_credit_limits
@@ -9,6 +10,29 @@ ALTER TABLE public.customer_credit_limits
 
 ALTER TABLE public.customer_credit_limits
   DROP CONSTRAINT IF EXISTS customer_credit_limits_credit_limit_check;
+
+CREATE TABLE public.customer_credit_limit_conversions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES public.companies (id),
+  customer_id uuid NOT NULL REFERENCES public.customers (id),
+  original_credit_limit numeric(20,4) NOT NULL,
+  converted_credit_limit numeric(20,4),
+  interpretation text NOT NULL,
+  converted_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (customer_id)
+);
+
+INSERT INTO public.customer_credit_limit_conversions (
+  company_id, customer_id, original_credit_limit, converted_credit_limit, interpretation
+)
+SELECT
+  company_id,
+  customer_id,
+  credit_limit,
+  NULL,
+  'Phase 2 stored 0 as the unconfigured default and did not enforce a zero limit. Converted from 0 to NULL, meaning no configured credit ceiling.'
+FROM public.customer_credit_limits
+WHERE credit_limit = 0;
 
 UPDATE public.customer_credit_limits
 SET credit_limit = NULL
@@ -597,6 +621,13 @@ BEGIN
   RETURN v_journal_id;
 END;
 $$;
+
+ALTER TABLE public.customer_credit_limit_conversions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.customer_credit_limit_conversions FROM PUBLIC, anon;
+GRANT SELECT ON public.customer_credit_limit_conversions TO authenticated;
+CREATE POLICY customer_credit_limit_conversions_select ON public.customer_credit_limit_conversions
+  FOR SELECT TO authenticated
+  USING (public.has_permission(company_id, 'audit.read'));
 
 ALTER TABLE public.sales_order_fulfilments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sales_order_fulfilment_lines ENABLE ROW LEVEL SECURITY;

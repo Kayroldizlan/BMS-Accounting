@@ -39,6 +39,7 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230010_phase2_ar_functio
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230011_phase2_ar_security.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230012_phase2_1_ar_hardening.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230013_phase2_1_remediation.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_1_assertions.sql"
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
@@ -156,6 +157,65 @@ if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
 if [[ "$successes" -ne 1 ]]; then
   echo "Concurrent credit-limit posting expected exactly one success, got ${successes}"
   cat /tmp/phase21-credit-a.log /tmp/phase21-credit-b.log
+  exit 1
+fi
+
+idem_order="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_orders WHERE order_date = '2027-01-02' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Two A')")"
+idem_line="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_order_lines WHERE order_id = '${idem_order}' AND description = 'Idempotent A'")"
+idem_before="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = '${idem_line}'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${idem_order}', '2027-01-10', jsonb_build_array(jsonb_build_object('order_line_id', '${idem_line}', 'quantity', '1')), 'concurrent-idem-same');" >/tmp/phase21-idem-same-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${idem_order}', '2027-01-10', jsonb_build_array(jsonb_build_object('order_line_id', '${idem_line}', 'quantity', '1')), 'concurrent-idem-same');" >/tmp/phase21-idem-same-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+if [[ "$status_a" -ne 0 || "$status_b" -ne 0 ]]; then
+  echo "Concurrent identical fulfilment requests expected both calls to succeed"
+  cat /tmp/phase21-idem-same-a.log /tmp/phase21-idem-same-b.log
+  exit 1
+fi
+idem_count="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.sales_order_fulfilments WHERE idempotency_key = 'concurrent-idem-same'")"
+idem_after="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = '${idem_line}'")"
+if [[ "$idem_count" != "1" ]]; then
+  echo "Concurrent identical fulfilment requests created ${idem_count} fulfilments"
+  exit 1
+fi
+expected_after="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT (${idem_before}::numeric + 1)::numeric(20,4)")"
+if [[ "$idem_after" != "$expected_after" ]]; then
+  echo "Concurrent identical fulfilment changed quantity from ${idem_before} to ${idem_after}"
+  exit 1
+fi
+
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${idem_order}', '2027-01-11', jsonb_build_array(jsonb_build_object('order_line_id', '${idem_line}', 'quantity', '1')), 'concurrent-idem-conflict');" >/tmp/phase21-idem-conflict-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${idem_order}', '2027-01-11', jsonb_build_array(jsonb_build_object('order_line_id', '${idem_line}', 'quantity', '2')), 'concurrent-idem-conflict');" >/tmp/phase21-idem-conflict-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+successes=0
+if [[ "$status_a" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$successes" -ne 1 ]]; then
+  echo "Concurrent conflicting fulfilment expected exactly one success, got ${successes}"
+  cat /tmp/phase21-idem-conflict-a.log /tmp/phase21-idem-conflict-b.log
+  exit 1
+fi
+if ! grep -q "fulfilment idempotency conflict" /tmp/phase21-idem-conflict-a.log /tmp/phase21-idem-conflict-b.log; then
+  echo "Concurrent conflicting fulfilment did not return an idempotency conflict"
+  cat /tmp/phase21-idem-conflict-a.log /tmp/phase21-idem-conflict-b.log
+  exit 1
+fi
+conflict_count="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.sales_order_fulfilments WHERE idempotency_key = 'concurrent-idem-conflict'")"
+if [[ "$conflict_count" != "1" ]]; then
+  echo "Concurrent conflicting fulfilment created ${conflict_count} fulfilments"
   exit 1
 fi
 

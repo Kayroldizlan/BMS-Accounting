@@ -31,4 +31,4 @@ Phase 2 migrations are `202612230009` to `202612230011`. Phase 0 and Phase 1 mig
 
 `journal_entries.source_id` links a posted journal to its AR source document.
 
-Phase 2.1 adds `sales_order_fulfilments` and `sales_order_fulfilment_lines`, and allows `customer_credit_limits.credit_limit` to be null.
+Phase 2.1 adds `sales_order_fulfilments` and `sales_order_fulfilment_lines`, and allows `customer_credit_limits.credit_limit` to be null. `customer_credit_limit_conversions` records each Phase 2 zero limit, the original value, and the conversion to `NULL`. Fulfilment rows store `request_hash` and `request_canonical` so a reused idempotency key must match the original order, date, lines, and quantities.

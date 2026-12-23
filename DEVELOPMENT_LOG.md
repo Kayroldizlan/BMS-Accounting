@@ -84,3 +84,10 @@
 - Changed credit-limit semantics so `NULL` means no limit, `0` means no credit, and a positive amount is the maximum exposure.
 - Added an audited credit-limit override for owners and administrators.
 - Updated Phase 1 and Phase 2 documentation. No hosted migration was run.
+
+## 2026-12-23 — Phase 2.1 review remediation
+
+- Recorded Phase 2 zero credit limits before converting them to `NULL`.
+- Required a reused fulfilment idempotency key to match the original request hash.
+- Added credit-position reporting and database tests for fulfilment reversal, company isolation, and credit-limit cases.
+- No hosted migration was run.
