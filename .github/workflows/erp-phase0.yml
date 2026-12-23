@@ -2,36 +2,23 @@ name: ERP Phase 0
 
 on:
   push:
-    paths:
-      - "erp/**"
-      - ".github/workflows/erp-phase0.yml"
   pull_request:
-    paths:
-      - "erp/**"
-      - ".github/workflows/erp-phase0.yml"
 
 jobs:
   phase0:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: erp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: erp/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
-      - name: Install PostgreSQL client tools
-        working-directory: .
+      - name: Install PostgreSQL
         run: sudo apt-get update && sudo apt-get install -y postgresql postgresql-contrib
-      - name: Start PostgreSQL
-        working-directory: .
-        run: sudo pg_ctlcluster 16 main start || sudo service postgresql start
       - run: npm run test:db
