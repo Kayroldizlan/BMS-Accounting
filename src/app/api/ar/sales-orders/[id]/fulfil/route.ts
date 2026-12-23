@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { fulfilmentHttpResponse, parseFulfilmentResult } from "@/lib/ar/fulfilment-response";
 import { fulfilmentSchema } from "@/lib/ar/schemas";
 import { fulfilSalesOrder } from "@/lib/ar/service";
 
@@ -16,13 +17,11 @@ export async function POST(
     return NextResponse.json({ error: "Invalid fulfilment payload" }, { status: 400 });
   }
   try {
-    const fulfilmentId = await fulfilSalesOrder(
-      id,
-      parsed.data.fulfilmentDate,
-      parsed.data.lines,
-      parsed.data.idempotencyKey,
+    const result = parseFulfilmentResult(
+      await fulfilSalesOrder(id, parsed.data.fulfilmentDate, parsed.data.lines, parsed.data.idempotencyKey),
     );
-    return NextResponse.json({ id: fulfilmentId, orderId: id }, { status: 201 });
+    const response = fulfilmentHttpResponse(result);
+    return NextResponse.json(response.body, { status: response.status });
   } catch (error) {
     return accountingError(error);
   }
