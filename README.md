@@ -1,3 +1,9 @@
+# Standalone Malaysia Accounting ERP
+
+The standalone ERP lives in [`erp/`](./erp/README.md). It is independent of BMS and of the Frappe Books application in this repository. Phase 0 is ready for review. Accounting modules stay closed until that review is approved.
+
+The remainder of this file is the existing Frappe Books README.
+
 <div align="center">
 	<a href="https://frappe.io/books">
 		<img src="./frappe_books/public/pwa/icon.svg" alt="Frappe Books logo" height="80px" width="80px"/>
