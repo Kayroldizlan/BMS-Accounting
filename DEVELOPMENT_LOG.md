@@ -77,3 +77,26 @@
 - No migration was applied to a hosted or production database.
 - No live MyInvois document was submitted.
 - Version 1.1 digital signature is still outstanding.
+
+## 2026-12-23 — Phase 2.1 accounts receivable hardening
+
+- Added sales order fulfilment records, fulfilment and reversal functions, and the fulfilment API.
+- Changed credit-limit semantics so `NULL` means no limit, `0` means no credit, and a positive amount is the maximum exposure.
+- Added an audited credit-limit override for owners and administrators.
+- Updated Phase 1 and Phase 2 documentation. No hosted migration was run.
+
+## 2026-12-23 — Phase 2.1 review remediation
+
+- Recorded Phase 2 zero credit limits before converting them to `NULL`.
+- Required a reused fulfilment idempotency key to match the original request hash.
+- Added credit-position reporting and database tests for fulfilment reversal, company isolation, and credit-limit cases.
+- No hosted migration was run.
+
+## 2026-12-23 — Phase 2.1 final hardening
+
+- Rejected fulfilment retries whose idempotency key belongs to a reversed fulfilment.
+- Returned typed fulfilment and reversal outcomes, including HTTP 200, 201, 404, and 409.
+- Required a reversal to belong to the sales order in the request.
+- Recorded customer credit-limit changes with NULL and zero kept distinct.
+- Kept the Phase 2 rule that an order can be invoiced up to the ordered quantity before fulfilment.
+- No hosted migration was run.

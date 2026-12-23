@@ -92,4 +92,6 @@ erDiagram
   }
 ```
 
-`journal_lines.debit` and `journal_lines.credit` will be `NUMERIC(19,4)`. A posted journal will be immutable. A correction will insert a reversal journal and, when needed, an adjustment journal. Reports will read posted lines only.
+Phase 1 stores journal amounts as `NUMERIC(20,4)`. A posted journal is immutable. A correction inserts a reversal journal.
+
+Phase 2 stores customers, sales orders, invoices, receipts, and allocations. Phase 2.1 adds sales order fulfilment records. Fulfilment does not create journal lines.

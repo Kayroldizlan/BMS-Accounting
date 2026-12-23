@@ -109,29 +109,26 @@ Company rows stay isolated by row-level security. Draft journals can be written 
 | `npm run typecheck` | Passed |
 | `npm run lint` | Passed |
 | `npm run build` | Passed |
-| GitHub `phase0` | Failed on this branch and on `develop` |
+| GitHub `phase0` | Passed after the CI database-test fix |
 
 Database coverage included balanced posting, unbalanced rejection, duplicate posting, inactive accounts, cross-company accounts, locked and closed periods, draft editing, posted immutability, reversal, general ledger, trial balance, opening balances, period close, audit events, and concurrent posting.
 
 ## Known issues
 
 - `pending_approval` is not a journal status because Phase 0 has no approval workflow.
-- Opening-balance posting and reversal call `post_journal`, so the user also needs `journal.post`.
 - Live API calls were not run against a hosted Supabase project.
-- GitHub CI fails because `sudo -u postgres psql -f` cannot read the SQL files on the runner. The same failure is present on `develop`.
+- Opening-balance posting checks `opening_balance.post`. Reversal checks `journal.reverse`. Manual posting checks `journal.post`.
 
 ## Outstanding tasks
 
-- Review pull request #2.
-- Fix the CI file-permission failure before treating the GitHub check as green.
 - Apply Phase 0 and Phase 1 migrations to a non-production Supabase project only after approval.
-- Build source documents and accounting screens in later phases.
+- Accounting screens remain a later phase.
 
 ## Migration status
 
 | Version | Status |
 | --- | --- |
 | `202612230001` to `202612230003` | Phase 0 migrations, unchanged |
-| `202612230004` to `202612230007` | Created and applied only to a disposable local test database |
+| `202612230004` to `202612230008` | Created and applied only to a disposable local test database |
 
 No migration was applied to production.

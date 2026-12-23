@@ -21,6 +21,8 @@ Server-only path
 
 Business rules that affect books run on the server. The browser never receives the Supabase secret key or a MyInvois client secret.
 
+Accounts receivable posting, receipt allocation, and sales order fulfilment are database functions. Fulfilment updates order quantities only. Revenue is recognized when the sales invoice is posted.
+
 ## Modules
 
 | Module | Phase 0 responsibility |

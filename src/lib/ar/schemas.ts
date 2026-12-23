@@ -18,7 +18,7 @@ export const customerCreateSchema = z.object({
   phone: z.string().trim().max(30).nullable().optional(),
   paymentTermId: z.string().uuid().nullable().optional(),
   taxCodeId: z.string().uuid().nullable().optional(),
-  creditLimit: money.default("0"),
+  creditLimit: money.nullable().optional(),
 });
 
 export const customerUpdateSchema = z.object({
@@ -26,8 +26,23 @@ export const customerUpdateSchema = z.object({
   email: z.string().email().nullable().optional(),
   phone: z.string().trim().max(30).nullable().optional(),
   tin: z.string().trim().max(20).nullable().optional(),
-  creditLimit: money.optional(),
+  creditLimit: money.nullable().optional(),
   status: z.enum(["active", "suspended", "inactive"]).optional(),
+});
+
+export const fulfilmentSchema = z.object({
+  fulfilmentDate: isoDate,
+  idempotencyKey: z.string().trim().min(1).max(80).optional(),
+  lines: z.array(z.object({ orderLineId: z.string().uuid(), quantity })).min(1),
+});
+
+export const fulfilmentReverseSchema = z.object({
+  reason: z.string().trim().min(1).max(300),
+});
+
+export const invoicePostSchema = z.object({
+  creditOverride: z.boolean().default(false),
+  overrideReason: z.string().trim().min(1).max(300).optional(),
 });
 
 export const documentLineSchema = z.object({

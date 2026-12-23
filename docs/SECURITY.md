@@ -41,6 +41,10 @@ The `company-documents` bucket is private. Object paths start with the company i
 
 Sandbox and production use different hosts and different credentials. The client is marked `server-only`. A document remains unvalidated until LHDN returns `Valid`. Cancellation and rejection stay on the server and will be permission-checked with `einvoice.cancel` when those actions are exposed.
 
+## Accounts receivable
+
+AR writes that change stock quantities or posted balances run in security-definer functions. Those functions set `search_path` to `public, pg_temp`, re-check the permission, and lock the document row. Credit-limit overrides require `ar.credit.override` and write an audit event. Sales order fulfilment uses `ar.order.create` and does not post a journal.
+
 ## What Phase 0 does not do
 
 - It does not deploy.

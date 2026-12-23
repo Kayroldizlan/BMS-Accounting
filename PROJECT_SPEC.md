@@ -91,4 +91,6 @@ The accounting core is implemented in the database and server API. It uses `NUME
 
 Phase 2 adds customers, quotations, sales orders, sales invoices, credit notes, debit notes, receipts, allocations, refunds, customer statements, AR aging, and a MyInvois queue linked to posted sales documents. Invoice posting uses the Phase 1 journal engine. AR screens and live MyInvois submission are not part of Phase 2.
 
+Phase 2.1 records sales order fulfilment without recognizing revenue, and applies explicit credit-limit rules: `NULL` is no configured limit, `0` is no credit, and a positive amount is the maximum exposure.
+
 Pending approval is not a journal status, because Phase 0 did not include an approval workflow.

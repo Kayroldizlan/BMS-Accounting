@@ -17,6 +17,10 @@ export async function requireApiUser() {
 
 export function accountingError(error: unknown) {
   const message = error instanceof Error ? error.message : "Accounting request failed";
-  const status = message.includes("permission denied") || message.includes("Authentication") ? 403 : 400;
+  const status = message.includes("permission denied") || message.includes("Authentication")
+    ? 403
+    : message.includes("idempotency conflict")
+      ? 409
+      : 400;
   return NextResponse.json({ error: message }, { status });
 }

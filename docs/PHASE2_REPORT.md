@@ -97,7 +97,7 @@ AR permissions were added and granted by role. Row-level security limits reads t
 
 - Live MyInvois submission and version 1.1 digital signature are not implemented.
 - The mapper keeps monetary values as exact decimal strings. Official sample JSON uses numeric literals, so a later submission encoder must emit those decimals without changing the stored amounts.
-- A customer credit limit of zero is treated as no enforced limit.
+- Phase 2 originally treated a customer credit limit of zero as no enforced limit. Phase 2.1 records those zero values and converts them to `NULL`. After that conversion, `NULL` means no configured limit, `0` means no credit, and a positive amount is the maximum exposure.
 - Mixed-currency statements stay in document currency. Aging also returns a functional MYR total.
 - Receipt posting credits customer advances first. Allocation then clears accounts receivable.
 

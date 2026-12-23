@@ -44,6 +44,7 @@ export const PERMISSIONS = [
   "ar.statement.read",
   "ar.aging.read",
   "ar.myinvois.submit",
+  "ar.credit.override",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

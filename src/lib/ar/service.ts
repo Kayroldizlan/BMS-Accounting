@@ -45,7 +45,7 @@ export function createCustomer(input: z.infer<typeof customerCreateSchema>) {
     p_phone: input.phone ?? null,
     p_payment_term_id: input.paymentTermId ?? null,
     p_tax_code_id: input.taxCodeId ?? null,
-    p_credit_limit: input.creditLimit,
+    p_credit_limit: input.creditLimit ?? null,
   });
 }
 
@@ -57,6 +57,7 @@ export async function updateCustomer(customerId: string, input: z.infer<typeof c
     p_phone: input.phone ?? null,
     p_tin: input.tin ?? null,
     p_credit_limit: input.creditLimit ?? null,
+    p_clear_credit_limit: input.creditLimit === null,
   });
   if (input.status) {
     await rpc("set_customer_status", { p_customer_id: customerId, p_status: input.status });
@@ -118,8 +119,34 @@ export function createSalesInvoice(input: z.infer<typeof invoiceCreateSchema>) {
   });
 }
 
-export function postSalesInvoice(invoiceId: string) {
-  return rpc("post_sales_invoice", { p_invoice_id: invoiceId });
+export function postSalesInvoice(invoiceId: string, creditOverride = false, overrideReason?: string) {
+  return rpc("post_sales_invoice", {
+    p_invoice_id: invoiceId,
+    p_credit_override: creditOverride,
+    p_override_reason: overrideReason ?? null,
+  });
+}
+
+export function fulfilSalesOrder(
+  orderId: string,
+  fulfilmentDate: string,
+  lines: Array<{ orderLineId: string; quantity: string }>,
+  idempotencyKey?: string,
+) {
+  return rpc("fulfil_sales_order_result", {
+    p_order_id: orderId,
+    p_fulfilment_date: fulfilmentDate,
+    p_lines: lines.map((line) => ({ order_line_id: line.orderLineId, quantity: line.quantity })),
+    p_idempotency_key: idempotencyKey ?? null,
+  });
+}
+
+export function reverseSalesOrderFulfilment(orderId: string, fulfilmentId: string, reason: string) {
+  return rpc("reverse_sales_order_fulfilment_result", {
+    p_order_id: orderId,
+    p_fulfilment_id: fulfilmentId,
+    p_reason: reason,
+  });
 }
 
 export function cancelSalesInvoice(invoiceId: string) {
@@ -160,8 +187,12 @@ export function createDebitNote(input: z.infer<typeof noteCreateSchema>) {
   });
 }
 
-export function postDebitNote(id: string) {
-  return rpc("post_debit_note", { p_debit_note_id: id });
+export function postDebitNote(id: string, creditOverride = false, overrideReason?: string) {
+  return rpc("post_debit_note", {
+    p_debit_note_id: id,
+    p_credit_override: creditOverride,
+    p_override_reason: overrideReason ?? null,
+  });
 }
 
 export function createReceipt(input: z.infer<typeof receiptCreateSchema>) {
