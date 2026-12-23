@@ -94,6 +94,7 @@ AP aging detail reports each open document with its document currency, original 
 
 - Unrealised FX revaluation is not implemented. Open foreign-currency balances stay at their posted carrying amounts.
 - Historical as-of reports can disagree with the ledger after a later payment reversal, because a reversed payment has no reversal date and the reversing journal uses the original payment date.
+- Bill reversal currently stores `reversed_at` using the current timestamp, while the reversing journal uses the original bill date. This can cause inconsistencies between document reversal status and historical accounting reports. A future AP hardening change should introduce consistent reversal effective-date semantics. The original posted bill and journal records must remain immutable. This issue has not been fixed.
 - A linked debit note is included in the bill outstanding amount and also appears as its own statement row.
 - Inventory subledger accounting is not included.
 - No hosted migration or deployment was run.
