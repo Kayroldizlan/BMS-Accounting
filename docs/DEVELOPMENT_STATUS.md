@@ -10,7 +10,7 @@ Baseline verified on 2026-12-24. Local `develop` and `origin/develop` are `f95d6
 | Phase 2.1 | Merged | `cursor/phase-2-1-ar-hardening-7ba1` | #4 | recorded on PR #4 | 012-014 |
 | Phase 3 | Merged | `cursor/phase-3-accounts-payable` | #5 | `c06b3c5d218b1adda84b79ab567f62b0dd40e554` | 015-021 |
 | Phase 3 docs | Merged | `cursor/phase-3-merged-docs-7ba1` | #6 | `f95d6ba6c5bc75975a74cf468e641586ba1ca655` | none |
-| Phase 3.1 | In Progress | `cursor/phase-3-1-ap-hardening-7ba1` | | | 022 |
+| Phase 3.1 | PR Open | `cursor/phase-3-1-ap-hardening-7ba1` | https://github.com/Kayroldizlan/BMS-Accounting/pull/7 | | 022 |
 | Phase 4 | Not started | | | | |
 | Phase 5 | Not started | | | | |
 | Phase 6 | Not started | | | | |
