@@ -34,6 +34,10 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230006_phase1_accounting
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230007_phase1_accounting_security.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230008_phase1_hardening.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230009_phase2_ar_schema.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230010_phase2_ar_functions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230011_phase2_ar_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_assertions.sql"
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
 set +e
@@ -62,4 +66,46 @@ if [[ "$posted_count" != "1" ]]; then
   exit 1
 fi
 
-echo "Phase 0 and Phase 1 migration tests passed."
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_concurrency.sql"
+invoice_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_invoices WHERE invoice_date = '2026-12-23' AND status = 'draft'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.post_sales_invoice('${invoice_id}');" >/tmp/phase2-post-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.post_sales_invoice('${invoice_id}');" >/tmp/phase2-post-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+successes=0
+if [[ "$status_a" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$successes" -ne 1 ]]; then
+  echo "Concurrent invoice posting expected exactly one success, got ${successes}"
+  cat /tmp/phase2-post-a.log /tmp/phase2-post-b.log
+  exit 1
+fi
+
+receipt_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.customer_receipts WHERE receipt_date = '2026-12-23' AND status = 'draft'")"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.post_customer_receipt('${receipt_id}');"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.allocate_customer_receipt('${receipt_id}', '${invoice_id}', 80);" >/tmp/phase2-alloc-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.allocate_customer_receipt('${receipt_id}', '${invoice_id}', 80);" >/tmp/phase2-alloc-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+successes=0
+if [[ "$status_a" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$successes" -ne 1 ]]; then
+  echo "Concurrent receipt allocation expected exactly one success, got ${successes}"
+  cat /tmp/phase2-alloc-a.log /tmp/phase2-alloc-b.log
+  exit 1
+fi
+
+echo "Phase 0, Phase 1, and Phase 2 migration tests passed."

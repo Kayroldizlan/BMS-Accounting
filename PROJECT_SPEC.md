@@ -87,4 +87,8 @@ Accounting posting status and e-Invoice validation status are separate fields.
 
 The accounting core is implemented in the database and server API. It uses `NUMERIC(20,4)`, accrual double-entry posting, and the existing role permissions. Accounting screens are not part of Phase 1.
 
+## Phase 2 accounts receivable
+
+Phase 2 adds customers, quotations, sales orders, sales invoices, credit notes, debit notes, receipts, allocations, refunds, customer statements, AR aging, and a MyInvois queue linked to posted sales documents. Invoice posting uses the Phase 1 journal engine. AR screens and live MyInvois submission are not part of Phase 2.
+
 Pending approval is not a journal status, because Phase 0 did not include an approval workflow.

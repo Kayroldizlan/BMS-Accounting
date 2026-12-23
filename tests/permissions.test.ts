@@ -26,4 +26,13 @@ describe("permissions", () => {
     expect(roleHasPermission("owner", "period.reopen")).toBe(true);
     expect(roleHasPermission("accountant", "period.reopen")).toBe(false);
   });
+
+  it("lets an accountant post AR documents and stops a bookkeeper from posting", () => {
+    expect(roleHasPermission("accountant", "ar.invoice.post")).toBe(true);
+    expect(roleHasPermission("accountant", "ar.receipt.allocate")).toBe(true);
+    expect(roleHasPermission("bookkeeper", "ar.invoice.create")).toBe(true);
+    expect(roleHasPermission("bookkeeper", "ar.invoice.post")).toBe(false);
+    expect(roleHasPermission("viewer", "ar.aging.read")).toBe(true);
+    expect(roleHasPermission("viewer", "ar.invoice.post")).toBe(false);
+  });
 });
