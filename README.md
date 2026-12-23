@@ -1,91 +1,51 @@
-<div align="center">
-	<a href="https://frappe.io/books">
-		<img src="./frappe_books/public/pwa/icon.svg" alt="Frappe Books logo" height="80px" width="80px"/>
-	</a>
-	<h2>Frappe Books</h2>
-	<p>Modern Accounting Made Simple</p>
+# Malaysia Accounting ERP
 
-[![Database compatibility](https://github.com/frappe/frappe-books/actions/workflows/database-tests.yml/badge.svg)](https://github.com/frappe/frappe-books/actions/workflows/database-tests.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](license.txt)
+Standalone double-entry accounting for Malaysian businesses. This application is independent of BMS.
 
-</div>
+Phase 0 is the review gate. It establishes architecture, tenancy, authentication, permissions, the financial calendar, and the LHDN MyInvois boundary. Journal posting and other accounting modules stay closed until Phase 0 is approved.
 
-<div align="center">
-	<img src="./docs/images/desktop-dashboard.png" alt="Frappe Books dashboard"/>
-</div>
+## Stack
 
-<div align="center">
-	<a href="https://frappe.io/books">Website</a>
-	-
-	<a href="https://docs.frappe.io/books">Documentation</a>
-	-
-	<a href="https://github.com/frappe/books">Desktop App</a>
-</div>
+- Next.js App Router, TypeScript strict mode
+- Tailwind CSS and shadcn/ui
+- Supabase PostgreSQL, Auth, and Storage
+- Zod validation
+- Server-side business logic
 
-## Frappe Books
+## Local setup
 
-Open-source accounting for small businesses and freelancers, built on the Frappe Framework.
+```bash
+cp .env.example .env.local
+npm install
+npm run dev
+```
 
-### Motivation
+Fill `.env.local` with a Supabase project URL and publishable key before signing in. Keep `SUPABASE_SECRET_KEY`, `APP_ENCRYPTION_KEY`, and MyInvois client secrets off the browser. Do not prefix those names with `NEXT_PUBLIC_`.
 
-Frappe Books started as a desktop app that keeps one company in one file on one computer. This app puts the same Books interface on a Frappe site. Your team signs in from a browser on any computer or phone. Frappe controls users, roles, and permissions, and your data stays on your own server.
+The app runs without Supabase. Protected routes redirect to `/setup` until the public keys are present. No sample companies or financial records are created.
 
-### Key Features
+## Checks
 
-- **Accounting**: Double-entry ledger, chart of accounts, journal entries, and the General Ledger, Profit and Loss, Balance Sheet, and Trial Balance reports.
-- **Sales and Purchases**: Quotations, invoices, payments, and returns, with a print format for each document.
-- **Inventory**: Stock entries, delivery notes, purchase receipts, batches, serial numbers, and FIFO valuation, with the Stock Ledger and Stock Balance reports.
-- **Point of Sale**: POS shifts, checkout, barcode scanning, pricing rules, coupons, and loyalty points.
-- **Phone App**: A phone layout with bottom tabs. Install it from the browser to your home screen.
-- **Regional**: India GST with the GSTR-1 and GSTR-2 reports, Swiss fields, and translations for more than 15 languages.
+```bash
+npm test
+npm run test:db
+npm run typecheck
+npm run lint
+npm run build
+```
 
-<div align="center">
-	<img src="./docs/images/desktop-invoice.png" alt="Sales invoice"/>
-	<img src="./docs/images/desktop-pos.png" alt="Point of Sale"/>
-	<img src="./docs/images/desktop-profit-and-loss.png" alt="Profit and Loss report"/>
-	<img src="./docs/images/desktop-dark.png" alt="Dashboard in dark mode"/>
-	<img src="./docs/images/desktop-print.png" alt="Printed sales invoice" width="600"/>
-</div>
+`npm run test:db` applies the Phase 0 migrations to a disposable local PostgreSQL database and checks company isolation, audit immutability, and the rule that an e-Invoice cannot be marked valid before LHDN confirmation. It does not touch a hosted Supabase project.
 
-### On Your Phone
+## Migrations
 
-<table align="center">
-	<tr>
-		<td><img src="./docs/images/phone-dashboard.png" alt="Dashboard on a phone" width="180"/></td>
-		<td><img src="./docs/images/phone-invoice.png" alt="Sales invoice on a phone" width="180"/></td>
-		<td><img src="./docs/images/phone-pos-cart.png" alt="Point of Sale cart on a phone" width="180"/></td>
-		<td><img src="./docs/images/phone-profit-and-loss.png" alt="Profit and Loss on a phone" width="180"/></td>
-	</tr>
-</table>
+Migration files live in `supabase/migrations`. Do not apply them to a production project without approval.
 
-### Under the Hood
+## Documents
 
-- [**Frappe Framework**](https://github.com/frappe/frappe): A full-stack web application framework written in Python and JavaScript. It gives Books its database layer, user authentication, permissions, and a REST API.
-
-- [**Frappe UI**](https://github.com/frappe/frappe-ui): A Vue-based UI library for single-page apps on the Frappe Framework. The Books interface at `/books` uses its components on desktop and on phones.
-
-## Learning and Community
-
-1. [Documentation](https://docs.frappe.io/books): The user guide for Frappe Books.
-2. [Telegram Group](https://t.me/frappebooks): Talk with other Frappe Books users.
-3. [Frappe Forum](https://discuss.frappe.io): Ask questions about the Frappe Framework and its apps.
-
-## Contributing
-
-1. [Report an Issue](https://github.com/frappe/frappe-books/issues)
-2. [Report a Security Vulnerability](https://frappe.io/security)
-
-## License
-
-[AGPL-3.0-only](license.txt)
-
-<br />
-<br />
-<div align="center" style="padding-top: 0.75rem;">
-	<a href="https://frappe.io" target="_blank">
-		<picture>
-			<source media="(prefers-color-scheme: dark)" srcset="https://frappe.io/files/Frappe-white.png">
-			<img src="https://frappe.io/files/Frappe-black.png" alt="Frappe Technologies" height="28"/>
-		</picture>
-	</a>
-</div>
+- [PROJECT_SPEC.md](./PROJECT_SPEC.md)
+- [DEVELOPMENT_LOG.md](./DEVELOPMENT_LOG.md)
+- [docs/PHASE0_REPORT.md](./docs/PHASE0_REPORT.md)
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- [docs/ERD.md](./docs/ERD.md)
+- [docs/SECURITY.md](./docs/SECURITY.md)
+- [docs/MIGRATIONS.md](./docs/MIGRATIONS.md)
