@@ -60,3 +60,20 @@
 - Separate `journal.post`, `journal.reverse`, and `opening_balance.post` so each posting path checks its own permission.
 - Tighten security-definer search paths, ledger company filters, opening-balance dating, and sequential period close.
 - Add tests for those permission and accounting checks.
+
+## 2026-12-23 — Phase 2 accounts receivable
+
+### Completed
+
+- Added company-scoped customers, payment terms, tax codes, quotations, sales orders, invoices, credit notes, debit notes, receipts, allocations, refunds, and customer opening balances.
+- Posted AR documents through the existing `post_journal_authorized` function in the same transaction as the source document.
+- Added customer statements, AR aging, and AR control-account reconciliation.
+- Added MyInvois mapping, validation, outbox queue, attempt history, and status recording. Live submission remains disabled.
+- Added AR API routes, permissions, row-level security, and database tests.
+
+### Not done
+
+- No AR screens were added.
+- No migration was applied to a hosted or production database.
+- No live MyInvois document was submitted.
+- Version 1.1 digital signature is still outstanding.

@@ -12,13 +12,16 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230006 | `supabase/migrations/202612230006_phase1_accounting_functions.sql` | Created, not applied to production | Posting, reversal, opening balances, period close, ledger, trial balance |
 | 202612230007 | `supabase/migrations/202612230007_phase1_accounting_security.sql` | Created, not applied to production | Phase 1 row-level security |
 | 202612230008 | `supabase/migrations/202612230008_phase1_hardening.sql` | Created, not applied to production | Permission separation, search path, ledger filters, and period-close order |
+| 202612230009 | `supabase/migrations/202612230009_phase2_ar_schema.sql` | Created, not applied to production | AR master data, sales documents, receipts, openings, and MyInvois submission records |
+| 202612230010 | `supabase/migrations/202612230010_phase2_ar_functions.sql` | Created, not applied to production | AR calculations, posting, allocation, statements, aging, and MyInvois queue |
+| 202612230011 | `supabase/migrations/202612230011_phase2_ar_security.sql` | Created, not applied to production | AR row-level security and posted-document immutability |
 
 ## Planned, not created
 
 | Version | Purpose |
 | --- | --- |
-| Phase 2 | Customers, suppliers, sales and purchase documents |
-| Phase 3 | MyInvois document mapping, signing, and outbox worker writes |
-| Phase 4 | Report views over posted journal lines |
+| Phase 3 | Supplier and purchase documents |
+| Phase 4 | MyInvois signing, live submission, and outbox worker writes |
+| Phase 5 | Report views over posted journal lines |
 
 Phase 0 created `accounting_periods` and `document_sequences`. Phase 1 posting uses `fiscal_years` and `fiscal_periods`, and journal numbers come from `document_sequences`. `accounting_periods` is retained and is not used for posting. None of these migrations have been applied to production.
