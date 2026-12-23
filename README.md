@@ -49,3 +49,4 @@ Migration files live in `supabase/migrations`. Do not apply them to a production
 - [docs/ERD.md](./docs/ERD.md)
 - [docs/SECURITY.md](./docs/SECURITY.md)
 - [docs/MIGRATIONS.md](./docs/MIGRATIONS.md)
+- [docs/PHASE1_REPORT.md](./docs/PHASE1_REPORT.md)

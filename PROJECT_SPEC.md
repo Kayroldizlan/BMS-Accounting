@@ -4,7 +4,7 @@
 
 Malaysia Accounting ERP is a standalone accounting system for Malaysian businesses. It operates separately from BMS.
 
-Phase 0 defines the foundation. Later phases add the ledger, source documents, reports, and live MyInvois submission. Those modules must not be built until Phase 0 is reviewed and approved.
+Phase 0 defines the foundation. Phase 1 adds the accounting core: chart of accounts, fiscal periods, journal posting, general ledger, trial balance, opening balances, and period close. Source documents, report screens, and live MyInvois submission remain later phases.
 
 ## Business rules already fixed
 
@@ -83,6 +83,8 @@ Accounting posting status and e-Invoice validation status are separate fields.
 | Auditor | Read journals, reports, and audit history |
 | Viewer | Read company information and reports |
 
-## Review decision needed
+## Phase 1 accounting core
 
-Approve Phase 0 before any accounting module is implemented.
+The accounting core is implemented in the database and server API. It uses `NUMERIC(20,4)`, accrual double-entry posting, and the existing role permissions. Accounting screens are not part of Phase 1.
+
+Pending approval is not a journal status, because Phase 0 did not include an approval workflow.

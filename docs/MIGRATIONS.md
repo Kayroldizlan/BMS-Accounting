@@ -7,16 +7,18 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230001 | `supabase/migrations/202612230001_phase0_foundation.sql` | Ready for review | Companies, branches, profiles, roles, permissions, audit, periods, sequences, MyInvois outbox and documents |
 | 202612230002 | `supabase/migrations/202612230002_phase0_security.sql` | Ready for review | RLS, bootstrap function, immutability triggers, validation guard |
 | 202612230003 | `supabase/migrations/202612230003_phase0_storage.sql` | Ready for review, Supabase only | Private `company-documents` bucket and storage policies |
+| 202612230004 | `supabase/migrations/202612230004_phase1_accounting_schema.sql` | Created, not applied to production | Chart of accounts, fiscal years and periods, journals, reversals, attachments |
+| 202612230005 | `supabase/migrations/202612230005_phase1_accounting_guards.sql` | Created, not applied to production | Immutability, overlap, and cross-company guards |
+| 202612230006 | `supabase/migrations/202612230006_phase1_accounting_functions.sql` | Created, not applied to production | Posting, reversal, opening balances, period close, ledger, trial balance |
+| 202612230007 | `supabase/migrations/202612230007_phase1_accounting_security.sql` | Created, not applied to production | Phase 1 row-level security |
+| 202612230008 | `supabase/migrations/202612230008_phase1_hardening.sql` | Created, not applied to production | Permission separation, search path, ledger filters, and period-close order |
 
 ## Planned, not created
 
 | Version | Purpose |
 | --- | --- |
-| Phase 1 | Chart of accounts, journals, journal lines, posting function, reversal function |
-| Phase 1 | Period generation and lock enforcement on posting |
-| Phase 1 | Company-scoped reference allocation from `document_sequences` |
 | Phase 2 | Customers, suppliers, sales and purchase documents |
 | Phase 3 | MyInvois document mapping, signing, and outbox worker writes |
 | Phase 4 | Report views over posted journal lines |
 
-Phase 0 already creates `accounting_periods` and `document_sequences` so later posting cannot invent a second calendar or a second numbering scheme. Those tables contain no financial records.
+Phase 0 created `accounting_periods` and `document_sequences`. Phase 1 posting uses `fiscal_years` and `fiscal_periods`, and journal numbers come from `document_sequences`. `accounting_periods` is retained and is not used for posting. None of these migrations have been applied to production.
