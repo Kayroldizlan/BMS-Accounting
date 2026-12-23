@@ -91,3 +91,12 @@
 - Required a reused fulfilment idempotency key to match the original request hash.
 - Added credit-position reporting and database tests for fulfilment reversal, company isolation, and credit-limit cases.
 - No hosted migration was run.
+
+## 2026-12-23 — Phase 2.1 final hardening
+
+- Rejected fulfilment retries whose idempotency key belongs to a reversed fulfilment.
+- Returned typed fulfilment and reversal outcomes, including HTTP 200, 201, 404, and 409.
+- Required a reversal to belong to the sales order in the request.
+- Recorded customer credit-limit changes with NULL and zero kept distinct.
+- Kept the Phase 2 rule that an order can be invoiced up to the ordered quantity before fulfilment.
+- No hosted migration was run.

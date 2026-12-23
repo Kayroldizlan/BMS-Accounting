@@ -6,7 +6,9 @@ Phase 2.1 hardens the Accounts Receivable backend. It does not add screens, does
 
 Sales order fulfilment is recorded in `sales_order_fulfilments` and `sales_order_fulfilment_lines`. The database locks the sales order, rejects a cancelled or fully fulfilled order, and rejects a quantity above the remaining quantity. Fulfilment does not create a journal and does not increase invoiced quantity.
 
-When an idempotency key is supplied, the fulfilment stores a SHA-256 hash of the sales order, fulfilment date, and the order lines and quantities in normalized order. A retry with the same key and the same request returns the original fulfilment. A retry with a different order, line, quantity, or date is rejected with `fulfilment idempotency conflict`. The fulfilment and its request hash are committed in the same transaction.
+When an idempotency key is supplied, the fulfilment stores a SHA-256 hash of the sales order, fulfilment date, and the order lines and quantities in normalized order. A retry with the same key and the same request returns the original active fulfilment. A retry with a different order, line, quantity, or date returns `conflict`. A retry whose key belongs to a reversed fulfilment returns `reversed` and does not create a new fulfilment. The reversed record and its idempotency key are kept. A new key can create another fulfilment when quantity remains. The fulfilment and its request hash are committed in the same transaction.
+
+The fulfilment API returns HTTP 201 for a new fulfilment, HTTP 200 for an active replay, and HTTP 409 for a conflict or a reversed replay. The reversal API checks that the fulfilment belongs to the sales order in the URL. A missing or cross-company record returns HTTP 404. A fulfilment from another order, or a fulfilment that is already reversed, returns HTTP 409.
 
 API:
 
@@ -53,9 +55,15 @@ Mapping, outbox queue, retry records, and status storage remain in place. Accoun
 - Fulfilment company access is enforced by `require_permission` and row-level security.
 - Fulfilment does not create a journal and does not increase invoiced quantity. Reversal cannot reduce fulfilled quantity below invoiced quantity.
 
+## Credit-limit audit and invoice policy
+
+Customer credit-limit changes write `customer.credit_limit.updated` in the same transaction as the customer update. The event records the customer, company, previous limit, new limit, source, and ordinary-update kind. JSON `null` and `0` stay distinct. An update that does not change the limit does not write that event. `ar.credit.override` is unchanged and remains a posting override, not a customer-limit edit.
+
+An invoice from a sales order can still be raised up to the ordered quantity before fulfilment. That Phase 2 rule was kept so advance invoicing and progress billing remain possible. Delivery-based invoicing is documented as a later controlled feature.
+
 ## Tests
 
-- `npm test`: 24 tests passed
+- `npm test`: 31 tests passed
 - `npm run typecheck`: passed
 - `npm run lint`: passed
 - `npm run build`: passed
@@ -63,7 +71,7 @@ Mapping, outbox queue, retry records, and status storage remain in place. Accoun
 
 ## Migration
 
-`202612230012_phase2_1_ar_hardening.sql` and `202612230013_phase2_1_remediation.sql` were applied only to the disposable local test database. Migrations `202612230001` through `202612230011` were not modified. `202612230012` was corrected on this unmerged branch so the zero-limit conversion is recorded before the values change. No hosted migration was run.
+`202612230012_phase2_1_ar_hardening.sql`, `202612230013_phase2_1_remediation.sql`, and `202612230014_phase2_1_final_hardening.sql` were applied only to the disposable local test database. Migrations `202612230001` through `202612230011` were not modified. `202612230012` was corrected on this unmerged branch so the zero-limit conversion is recorded before the values change. No hosted migration was run.
 
 ## Outstanding
 

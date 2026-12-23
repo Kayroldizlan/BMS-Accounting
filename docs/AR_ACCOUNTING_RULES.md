@@ -35,6 +35,8 @@ Aging uses due date and outstanding amount. Buckets are current, 1–30, 31–60
 
 Sales order fulfilment records quantity only. It does not create a journal and does not recognize revenue.
 
+An invoice created from a sales order may be raised up to the ordered quantity, including before fulfilment. This keeps the Phase 2 advance-invoice and progress-billing path. Partial invoicing is allowed, and invoiced quantity cannot exceed ordered quantity. A later delivery-based rule, where invoiced quantity cannot exceed fulfilled quantity, is a separate controlled feature and is not enabled here. Reversal still cannot reduce fulfilled quantity below invoiced quantity.
+
 Customer credit limits:
 
 - `NULL` means no limit is configured.

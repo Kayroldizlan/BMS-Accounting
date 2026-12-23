@@ -133,7 +133,7 @@ export function fulfilSalesOrder(
   lines: Array<{ orderLineId: string; quantity: string }>,
   idempotencyKey?: string,
 ) {
-  return rpc("fulfil_sales_order", {
+  return rpc("fulfil_sales_order_result", {
     p_order_id: orderId,
     p_fulfilment_date: fulfilmentDate,
     p_lines: lines.map((line) => ({ order_line_id: line.orderLineId, quantity: line.quantity })),
@@ -141,8 +141,9 @@ export function fulfilSalesOrder(
   });
 }
 
-export function reverseSalesOrderFulfilment(fulfilmentId: string, reason: string) {
-  return rpc("reverse_sales_order_fulfilment", {
+export function reverseSalesOrderFulfilment(orderId: string, fulfilmentId: string, reason: string) {
+  return rpc("reverse_sales_order_fulfilment_result", {
+    p_order_id: orderId,
     p_fulfilment_id: fulfilmentId,
     p_reason: reason,
   });

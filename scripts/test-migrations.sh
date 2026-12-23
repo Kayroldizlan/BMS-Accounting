@@ -40,6 +40,7 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230011_phase2_ar_securit
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230012_phase2_1_ar_hardening.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230013_phase2_1_remediation.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230014_phase2_1_final_hardening.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_1_assertions.sql"
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
@@ -216,6 +217,38 @@ fi
 conflict_count="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.sales_order_fulfilments WHERE idempotency_key = 'concurrent-idem-conflict'")"
 if [[ "$conflict_count" != "1" ]]; then
   echo "Concurrent conflicting fulfilment created ${conflict_count} fulfilments"
+  exit 1
+fi
+
+retry_order="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_orders WHERE order_date = '2027-01-12' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Two A')")"
+retry_line="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_order_lines WHERE order_id = '${retry_order}'")"
+retry_fulfilment="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_order_fulfilments WHERE idempotency_key = 'retry-active-1'")"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.reverse_sales_order_fulfilment('${retry_order}', (SELECT id FROM public.sales_order_fulfilments WHERE idempotency_key = 'retry-new-key-1'), 'prepare concurrent reversed retry');"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order_result('${retry_order}', '2027-01-12', jsonb_build_array(jsonb_build_object('order_line_id', '${retry_line}', 'quantity', '2')), 'retry-active-1');" >/tmp/phase21-reversed-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order_result('${retry_order}', '2027-01-12', jsonb_build_array(jsonb_build_object('order_line_id', '${retry_line}', 'quantity', '2')), 'retry-active-1');" >/tmp/phase21-reversed-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+if [[ "$status_a" -ne 0 || "$status_b" -ne 0 ]]; then
+  echo "Concurrent reversed fulfilment retries expected both calls to return a result"
+  cat /tmp/phase21-reversed-a.log /tmp/phase21-reversed-b.log
+  exit 1
+fi
+if ! grep -q '"outcome": "reversed"' /tmp/phase21-reversed-a.log || ! grep -q '"outcome": "reversed"' /tmp/phase21-reversed-b.log; then
+  echo "Concurrent reversed fulfilment retries did not both report reversed"
+  cat /tmp/phase21-reversed-a.log /tmp/phase21-reversed-b.log
+  exit 1
+fi
+reversed_posted="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.sales_order_fulfilments WHERE order_id = '${retry_order}' AND status = 'posted'")"
+reversed_status="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT status FROM public.sales_order_fulfilments WHERE id = '${retry_fulfilment}'")"
+reversed_qty="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = '${retry_line}'")"
+if [[ "$reversed_posted" != "0" || "$reversed_status" != "reversed" || "$reversed_qty" != "0.0000" ]]; then
+  echo "Concurrent reversed fulfilment retry changed fulfilment state"
   exit 1
 fi
 
