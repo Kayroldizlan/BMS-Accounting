@@ -2,6 +2,8 @@
 
 Phase 0 tables are implemented. Ledger tables are designed here and will be migrated in Phase 1 after approval.
 
+Phase 3 adds company-scoped suppliers, purchase requisitions, purchase orders, goods received notes, supplier bills, supplier adjustments, supplier payments, payment allocations, and supplier opening balances. Those documents post through the existing journal tables.
+
 ```mermaid
 erDiagram
   auth_users ||--|| profiles : has

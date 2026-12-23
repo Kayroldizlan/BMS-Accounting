@@ -42,6 +42,10 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230012_phase2_1_ar_harde
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230013_phase2_1_remediation.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230014_phase2_1_final_hardening.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_1_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230015_phase3_ap_schema.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230016_phase3_ap_functions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230017_phase3_ap_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_assertions.sql"
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
 set +e
@@ -252,4 +256,4 @@ if [[ "$reversed_posted" != "0" || "$reversed_status" != "reversed" || "$reverse
   exit 1
 fi
 
-echo "Phase 0, Phase 1, and Phase 2 migration tests passed."
+echo "Phase 0, Phase 1, Phase 2, and Phase 3 migration tests passed."
