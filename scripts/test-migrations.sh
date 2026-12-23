@@ -49,9 +49,37 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230018_phase3_ap_remedia
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230019_phase3_ap_remediation_functions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230020_phase3_ap_remediation_security.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230021_phase3_ap_reporting.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230022_phase3_1_ap_hardening.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_remediation_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_reporting_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_1_assertions.sql"
+
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.create_supplier_bill((SELECT id FROM public.companies WHERE legal_name = 'Phase Three A'), (SELECT id FROM public.suppliers WHERE supplier_code = 'S31'), 'H-RACE', '2026-12-07', '2026-12-07', '2027-01-06', jsonb_build_array(jsonb_build_object('description', 'Race reverse', 'quantity', '1', 'unit_price', '9', 'expense_account_id', (SELECT id FROM public.chart_of_accounts WHERE company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') AND code = '6000'))));"
+race_bill="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'H-RACE'")"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_bill_result('${race_bill}', 'h-race-bill');"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.reverse_supplier_bill_result('${race_bill}', 'concurrent hardening reversal', 'h-race-rev');" >/tmp/phase31-rev-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.reverse_supplier_bill_result('${race_bill}', 'concurrent hardening reversal', 'h-race-rev');" >/tmp/phase31-rev-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+if [[ "$status_a" -ne 0 || "$status_b" -ne 0 ]]; then
+  echo "Concurrent Phase 3.1 bill reversal expected both calls to return a result"
+  cat /tmp/phase31-rev-a.log /tmp/phase31-rev-b.log
+  exit 1
+fi
+race_reversals="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.journal_entries WHERE reversal_of_id = (SELECT journal_id FROM public.supplier_bills WHERE id = '${race_bill}')")"
+race_status="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT status FROM public.supplier_bills WHERE id = '${race_bill}'")"
+if [[ "$race_reversals" != "1" || "$race_status" != "reversed" ]]; then
+  echo "Concurrent Phase 3.1 bill reversal left status ${race_status} and ${race_reversals} reversal journals"
+  cat /tmp/phase31-rev-a.log /tmp/phase31-rev-b.log
+  exit 1
+fi
 
 adj_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_adjustments WHERE status = 'draft' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') LIMIT 1")"
 if [[ -z "$adj_id" ]]; then
@@ -387,3 +415,4 @@ if [[ "$reversed_posted" != "0" || "$reversed_status" != "reversed" || "$reverse
 fi
 
 echo "Phase 0, Phase 1, Phase 2, and Phase 3 migration tests passed."
+echo "Phase 3.1 migration tests passed."
