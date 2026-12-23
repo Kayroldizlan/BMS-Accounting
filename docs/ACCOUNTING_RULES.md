@@ -1,0 +1,23 @@
+# Accounting rules
+
+- Currency is MYR. Amounts are `NUMERIC(20,4)`.
+- The financial year runs from 1 April to 31 March.
+- The accounting method is accrual and the model is double-entry.
+- Every journal belongs to one company.
+- A journal needs at least two lines.
+- Total debit must equal total credit.
+- A line cannot have both a positive debit and a positive credit.
+- Each posted amount must be greater than zero on one side.
+- Each line account must belong to the journal company, be active, and be postable.
+- The journal date must fall in an open fiscal period.
+- Draft journals can be edited or cancelled.
+- Posted journals are immutable and cannot be deleted.
+- Corrections use a reversal and a new journal.
+- Journal numbers are unique per company and allocated on posting as `JV-000001`.
+- Only posted and reversed journals affect the general ledger and trial balance.
+- Trial balance debit totals must equal credit totals.
+- Opening balances can be posted once per company and fiscal year.
+- A period with draft journals cannot be closed.
+- Closing a period does not close revenue and expense accounts to equity.
+- A closed period can be reopened only with `period.reopen`, and later closed periods must be reopened first.
+- Cross-company account references are rejected.

@@ -28,10 +28,27 @@
 
 1. Review and approve Phase 0.
 2. Provision a Supabase project and apply Phase 0 migrations only after approval.
-3. Start Phase 1: chart of accounts, accounting periods, and double-entry posting.
+3. Phase 1 accounting core is implemented in code. Hosted migrations are still unapplied.
 
 ## 2026-12-23 — Repository cleanup
 
 - Removed the previous accounting application, its workflows, and its documentation.
 - Moved the ERP to the repository root.
 - Fixed CI typechecking so it does not depend on generated Next.js route types.
+
+## 2026-12-23 — Phase 1 accounting core
+
+### Completed
+
+- Added chart of accounts, fiscal years, fiscal periods, journals, reversals, and attachments.
+- Added atomic posting, reversal, opening balances, period lock, close, and reopen.
+- Added general ledger and trial balance functions over posted journals.
+- Added server API routes and Zod validation. No accounting screens were added.
+- Added database tests for posting, imbalance, isolation, locking, reversal, ledger, trial balance, opening balances, close, and concurrent posting.
+
+### Not done
+
+- No migration was applied to a hosted or production database.
+- No deployment was performed.
+- Source documents and report screens were not built.
+- `pending_approval` was not added because no approval architecture exists.
