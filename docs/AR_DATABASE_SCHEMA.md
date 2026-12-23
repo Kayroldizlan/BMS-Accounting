@@ -30,3 +30,5 @@ Phase 2 migrations are `202612230009` to `202612230011`. Phase 0 and Phase 1 mig
 `ar_myinvois_submissions` stores source document, environment, LHDN UUID, long ID, validation URL, and status. `ar_myinvois_attempts` stores each recorded attempt.
 
 `journal_entries.source_id` links a posted journal to its AR source document.
+
+Phase 2.1 adds `sales_order_fulfilments` and `sales_order_fulfilment_lines`, and allows `customer_credit_limits.credit_limit` to be null.

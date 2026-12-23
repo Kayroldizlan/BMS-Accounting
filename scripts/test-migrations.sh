@@ -38,6 +38,8 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230009_phase2_ar_schema.
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230010_phase2_ar_functions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230011_phase2_ar_security.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230012_phase2_1_ar_hardening.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_1_assertions.sql"
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
 set +e
@@ -105,6 +107,55 @@ if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
 if [[ "$successes" -ne 1 ]]; then
   echo "Concurrent receipt allocation expected exactly one success, got ${successes}"
   cat /tmp/phase2-alloc-a.log /tmp/phase2-alloc-b.log
+  exit 1
+fi
+
+fulfil_order="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_orders WHERE order_date = '2026-12-25' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Two A')")"
+fulfil_line="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_order_lines WHERE order_id = '${fulfil_order}'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${fulfil_order}', '2026-12-25', jsonb_build_array(jsonb_build_object('order_line_id', '${fulfil_line}', 'quantity', '3')), 'concurrent-fulfil-a');" >/tmp/phase21-fulfil-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.fulfil_sales_order('${fulfil_order}', '2026-12-25', jsonb_build_array(jsonb_build_object('order_line_id', '${fulfil_line}', 'quantity', '3')), 'concurrent-fulfil-b');" >/tmp/phase21-fulfil-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+successes=0
+if [[ "$status_a" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$successes" -ne 1 ]]; then
+  echo "Concurrent fulfilment expected exactly one success, got ${successes}"
+  cat /tmp/phase21-fulfil-a.log /tmp/phase21-fulfil-b.log
+  exit 1
+fi
+fulfilled_qty="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT fulfilled_quantity FROM public.sales_order_lines WHERE id = '${fulfil_line}'")"
+if [[ "$fulfilled_qty" != "5.0000" ]]; then
+  echo "Concurrent fulfilment left an unexpected quantity ${fulfilled_qty}"
+  exit 1
+fi
+
+credit_customer="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.customers WHERE customer_code = 'CPOS' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Two A')")"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.create_sales_invoice((SELECT id FROM public.companies WHERE legal_name = 'Phase Two A'), '${credit_customer}', '2026-12-27', '2027-01-26', 'MYR', 1, 'exclusive', 0, '[{\"description\":\"Race A\",\"quantity\":\"1\",\"unit_price\":\"30\"}]'::jsonb); SELECT public.create_sales_invoice((SELECT id FROM public.companies WHERE legal_name = 'Phase Two A'), '${credit_customer}', '2026-12-28', '2027-01-27', 'MYR', 1, 'exclusive', 0, '[{\"description\":\"Race B\",\"quantity\":\"1\",\"unit_price\":\"30\"}]'::jsonb);"
+invoice_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_invoices WHERE customer_id = '${credit_customer}' AND invoice_date = '2026-12-27' AND status = 'draft'")"
+invoice_b="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.sales_invoices WHERE customer_id = '${credit_customer}' AND invoice_date = '2026-12-28' AND status = 'draft'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.post_sales_invoice('${invoice_a}');" >/tmp/phase21-credit-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a2000000-0000-0000-0000-000000000001', false); SELECT public.post_sales_invoice('${invoice_b}');" >/tmp/phase21-credit-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+successes=0
+if [[ "$status_a" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$status_b" -eq 0 ]]; then successes=$((successes + 1)); fi
+if [[ "$successes" -ne 1 ]]; then
+  echo "Concurrent credit-limit posting expected exactly one success, got ${successes}"
+  cat /tmp/phase21-credit-a.log /tmp/phase21-credit-b.log
   exit 1
 fi
 

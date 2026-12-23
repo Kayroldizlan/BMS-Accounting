@@ -30,3 +30,15 @@ Posted invoices are corrected with credit notes or debit notes. Posted receipts 
 Statements include posted invoices, credit notes, debit notes, receipts, and refunds. Draft and cancelled documents are excluded.
 
 Aging uses due date and outstanding amount. Buckets are current, 1–30, 31–60, 61–90, and over 90 days. Functional aging is expected to equal the AR control account when every open receivable is an invoice, an opening invoice, or an unlinked debit note, and receipts have been allocated or left in advances.
+
+## Fulfilment and credit
+
+Sales order fulfilment records quantity only. It does not create a journal and does not recognize revenue.
+
+Customer credit limits:
+
+- `NULL` means no limit is configured.
+- `0` means no credit is allowed.
+- A positive amount is the maximum exposure.
+
+Exposure is open invoice and unlinked debit-note balances, minus unallocated posted receipts. An authorized override requires `ar.credit.override` and an audit reason.

@@ -34,5 +34,8 @@ describe("permissions", () => {
     expect(roleHasPermission("bookkeeper", "ar.invoice.post")).toBe(false);
     expect(roleHasPermission("viewer", "ar.aging.read")).toBe(true);
     expect(roleHasPermission("viewer", "ar.invoice.post")).toBe(false);
+    expect(roleHasPermission("owner", "ar.credit.override")).toBe(true);
+    expect(roleHasPermission("accountant", "ar.credit.override")).toBe(false);
+    expect(roleHasPermission("bookkeeper", "ar.order.create")).toBe(true);
   });
 });

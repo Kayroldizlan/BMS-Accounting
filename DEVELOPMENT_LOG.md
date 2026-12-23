@@ -77,3 +77,10 @@
 - No migration was applied to a hosted or production database.
 - No live MyInvois document was submitted.
 - Version 1.1 digital signature is still outstanding.
+
+## 2026-12-23 — Phase 2.1 accounts receivable hardening
+
+- Added sales order fulfilment records, fulfilment and reversal functions, and the fulfilment API.
+- Changed credit-limit semantics so `NULL` means no limit, `0` means no credit, and a positive amount is the maximum exposure.
+- Added an audited credit-limit override for owners and administrators.
+- Updated Phase 1 and Phase 2 documentation. No hosted migration was run.
