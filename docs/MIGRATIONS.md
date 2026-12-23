@@ -24,6 +24,7 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230018 | `supabase/migrations/202612230018_phase3_ap_remediation_schema.sql` | Created, not applied to production | Adjustment tax columns, credit allocations, and requisition conversion records |
 | 202612230019 | `supabase/migrations/202612230019_phase3_ap_remediation_functions.sql` | Created, not applied to production | Taxed adjustments, PO bill ownership, credit aging, reversals, and requisition conversion |
 | 202612230020 | `supabase/migrations/202612230020_phase3_ap_remediation_security.sql` | Created, not applied to production | Remediation grants, RLS, and posted-adjustment immutability |
+| 202612230021 | `supabase/migrations/202612230021_phase3_ap_reporting.sql` | Created, not applied to production | Multi-currency supplier statements, AP aging carrying amounts, and AP reconciliation |
 
 Migration `202612230014` is forward-only. A rollback would restore the previous function definitions in a later migration. Reversed fulfilments and their idempotency keys are retained.
 

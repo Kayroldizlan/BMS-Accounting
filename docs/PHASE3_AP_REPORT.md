@@ -84,9 +84,14 @@ AP records are company-scoped. Database functions re-check permissions. Bank det
 - `npm run build`: passed
 - `npm run test:db`: Phase 0, Phase 1, Phase 2, and Phase 3 migration tests passed.
 
+## Reporting
+
+Supplier statements keep document-currency balances separate and report a MYR functional summary from posted recognition amounts. Outstanding MYR on each row is the remaining carrying amount from the bill journal and later allocation journals.
+
+AP aging detail reports each open document with its document currency, original rate, outstanding document amount, and outstanding MYR carrying amount. Aging buckets and the reconciliation summary use MYR only. The reconciliation difference is reported and is not forced to zero.
+
 ## Limitations
 
-- Supplier statements still present document-currency amounts.
-- Aging buckets use document amounts. Reconciliation uses functional net exposure.
+- Unrealised FX revaluation is not implemented. Open foreign-currency balances stay at their posted carrying amounts.
 - Inventory subledger accounting is not included.
 - No hosted migration or deployment was run.

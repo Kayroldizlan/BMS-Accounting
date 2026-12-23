@@ -127,17 +127,36 @@ export function allocateSupplierPayment(paymentId: string, input: z.infer<typeof
   });
 }
 
-export function supplierStatement(companyId: string, supplierId: string, from: string, to: string) {
+export function supplierStatement(companyId: string, supplierId: string, from: string, to: string, asOf?: string) {
   return rpc("supplier_statement", {
     p_company_id: companyId,
     p_supplier_id: supplierId,
     p_from: from,
     p_to: to,
+    p_as_of: asOf ?? to,
+  });
+}
+
+export function supplierStatementSummary(companyId: string, supplierId: string, from: string, to: string, asOf?: string) {
+  return rpc("supplier_statement_summary", {
+    p_company_id: companyId,
+    p_supplier_id: supplierId,
+    p_from: from,
+    p_to: to,
+    p_as_of: asOf ?? to,
   });
 }
 
 export function apAging(companyId: string, asOf: string) {
   return rpc("ap_aging", { p_company_id: companyId, p_as_of: asOf });
+}
+
+export function apAgingDetail(companyId: string, asOf: string) {
+  return rpc("ap_aging_detail", { p_company_id: companyId, p_as_of: asOf });
+}
+
+export function apReconciliation(companyId: string, asOf: string) {
+  return rpc("ap_reconciliation", { p_company_id: companyId, p_as_of: asOf });
 }
 
 function requisitionLines(lines: z.infer<typeof requisitionCreateSchema>["lines"]) {

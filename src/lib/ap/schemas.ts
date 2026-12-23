@@ -185,6 +185,7 @@ export const statementSchema = z.object({
   supplierId: z.string().uuid(),
   from: isoDate,
   to: isoDate,
+  asOf: isoDate.optional(),
 });
 
 export const agingSchema = z.object({

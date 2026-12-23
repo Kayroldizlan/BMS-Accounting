@@ -48,8 +48,10 @@ run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230017_phase3_ap_securit
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230018_phase3_ap_remediation_schema.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230019_phase3_ap_remediation_functions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230020_phase3_ap_remediation_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230021_phase3_ap_reporting.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_remediation_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_reporting_assertions.sql"
 
 adj_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_adjustments WHERE status = 'draft' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') LIMIT 1")"
 if [[ -z "$adj_id" ]]; then
