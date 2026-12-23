@@ -1,6 +1,6 @@
 # Phase 3 Accounts Payable report
 
-Phase 3 adds the Accounts Payable backend. It does not add screens, does not submit documents to MyInvois, and does not run a hosted migration.
+Phase 3 is merged into `develop` by pull request #5. The merge commit is `c06b3c5d218b1adda84b79ab567f62b0dd40e554`. Phase 3 adds the Accounts Payable backend. It does not add screens, does not submit documents to MyInvois, and does not run a hosted migration.
 
 ## Implemented features
 
@@ -93,5 +93,7 @@ AP aging detail reports each open document with its document currency, original 
 ## Limitations
 
 - Unrealised FX revaluation is not implemented. Open foreign-currency balances stay at their posted carrying amounts.
+- Historical as-of reports can disagree with the ledger after a later payment reversal, because a reversed payment has no reversal date and the reversing journal uses the original payment date.
+- A linked debit note is included in the bill outstanding amount and also appears as its own statement row.
 - Inventory subledger accounting is not included.
 - No hosted migration or deployment was run.

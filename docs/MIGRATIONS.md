@@ -18,13 +18,13 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230012 | `supabase/migrations/202612230012_phase2_1_ar_hardening.sql` | Created, not applied to production | Sales order fulfilment records, audited conversion of Phase 2 zero credit limits, and explicit credit-limit semantics |
 | 202612230013 | `supabase/migrations/202612230013_phase2_1_remediation.sql` | Created, not applied to production | Fulfilment idempotency conflict checks and credit-position reporting |
 | 202612230014 | `supabase/migrations/202612230014_phase2_1_final_hardening.sql` | Created, not applied to production | Reversed fulfilment retry rejection, reversal ownership checks, and credit-limit audit events |
-| 202612230015 | `supabase/migrations/202612230015_phase3_ap_schema.sql` | Created, not applied to production | Supplier, purchasing, bill, payment, and opening-balance tables |
-| 202612230016 | `supabase/migrations/202612230016_phase3_ap_functions.sql` | Created, not applied to production | AP posting, allocation, opening balances, statements, and aging |
-| 202612230017 | `supabase/migrations/202612230017_phase3_ap_security.sql` | Created, not applied to production | AP row-level security, immutability, and payment reversal |
-| 202612230018 | `supabase/migrations/202612230018_phase3_ap_remediation_schema.sql` | Created, not applied to production | Adjustment tax columns, credit allocations, and requisition conversion records |
-| 202612230019 | `supabase/migrations/202612230019_phase3_ap_remediation_functions.sql` | Created, not applied to production | Taxed adjustments, PO bill ownership, credit aging, reversals, and requisition conversion |
-| 202612230020 | `supabase/migrations/202612230020_phase3_ap_remediation_security.sql` | Created, not applied to production | Remediation grants, RLS, and posted-adjustment immutability |
-| 202612230021 | `supabase/migrations/202612230021_phase3_ap_reporting.sql` | Created, not applied to production | Multi-currency supplier statements, AP aging carrying amounts, and AP reconciliation |
+| 202612230015 | `supabase/migrations/202612230015_phase3_ap_schema.sql` | Merged to develop, not applied to production | Supplier, purchasing, bill, payment, and opening-balance tables |
+| 202612230016 | `supabase/migrations/202612230016_phase3_ap_functions.sql` | Merged to develop, not applied to production | AP posting, allocation, opening balances, statements, and aging |
+| 202612230017 | `supabase/migrations/202612230017_phase3_ap_security.sql` | Merged to develop, not applied to production | AP row-level security, immutability, and payment reversal |
+| 202612230018 | `supabase/migrations/202612230018_phase3_ap_remediation_schema.sql` | Merged to develop, not applied to production | Adjustment tax columns, credit allocations, and requisition conversion records |
+| 202612230019 | `supabase/migrations/202612230019_phase3_ap_remediation_functions.sql` | Merged to develop, not applied to production | Taxed adjustments, PO bill ownership, credit aging, reversals, and requisition conversion |
+| 202612230020 | `supabase/migrations/202612230020_phase3_ap_remediation_security.sql` | Merged to develop, not applied to production | Remediation grants, RLS, and posted-adjustment immutability |
+| 202612230021 | `supabase/migrations/202612230021_phase3_ap_reporting.sql` | Merged to develop, not applied to production | Multi-currency supplier statements, AP aging carrying amounts, and AP reconciliation |
 
 Migration `202612230014` is forward-only. A rollback would restore the previous function definitions in a later migration. Reversed fulfilments and their idempotency keys are retained.
 
@@ -32,8 +32,8 @@ Migration `202612230014` is forward-only. A rollback would restore the previous 
 
 | Version | Purpose |
 | --- | --- |
-| Phase 3 | Implemented in `202612230015` to `202612230020`, not applied to production |
-| Phase 4 | MyInvois signing, live submission, and outbox worker writes |
-| Phase 5 | Report views over posted journal lines |
+| Phase 3 | Merged to develop in `202612230015` to `202612230021`, not applied to production |
+| Phase 4 | Inventory and stock management, not started |
+| Phase 5 | MyInvois signing, live submission, and later report views |
 
 Phase 0 created `accounting_periods` and `document_sequences`. Phase 1 posting uses `fiscal_years` and `fiscal_periods`, and journal numbers come from `document_sequences`. `accounting_periods` is retained and is not used for posting. None of these migrations have been applied to production.
