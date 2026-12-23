@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { requireApiUser } from "@/lib/accounting/http";
+import { apFailure } from "@/lib/ap/http";
 import { invalid } from "@/lib/ar/http";
 import { billCreateSchema } from "@/lib/ap/schemas";
 import { createSupplierBill } from "@/lib/ap/service";
@@ -14,6 +15,6 @@ export async function POST(request: Request) {
     const id = await createSupplierBill(parsed.data);
     return NextResponse.json({ outcome: "created", id }, { status: 201 });
   } catch (error) {
-    return accountingError(error);
+    return apFailure(error);
   }
 }

@@ -45,7 +45,7 @@ Sandbox and production use different hosts and different credentials. The client
 
 AR writes that change stock quantities or posted balances run in security-definer functions. Those functions set `search_path` to `public, pg_temp`, re-check the permission, and lock the document row. Credit-limit overrides require `ar.credit.override` and write an audit event. Sales order fulfilment uses `ar.order.create` and does not post a journal.
 
-Accounts payable writes run in security-definer functions with `search_path` set to `public, pg_temp`. Supplier bank details require `ap.bank_details.read` or `ap.bank_details.update`. A goods receipt does not post a journal.
+Accounts payable writes run in security-definer functions with `search_path` set to `public, pg_temp`. Supplier bank details require `ap.bank_details.read` or `ap.bank_details.update`. A goods receipt does not post a journal. Supplier credit-limit overrides require `ap.credit.override` and write an audit event. Ordinary accountants do not receive that permission. AP API routes return typed outcomes and do not return database error text.
 
 ## What Phase 0 does not do
 

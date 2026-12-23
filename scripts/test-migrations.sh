@@ -45,7 +45,135 @@ run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase2_1_assertions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230015_phase3_ap_schema.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230016_phase3_ap_functions.sql"
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230017_phase3_ap_security.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230018_phase3_ap_remediation_schema.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230019_phase3_ap_remediation_functions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612230020_phase3_ap_remediation_security.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase3_remediation_assertions.sql"
+
+adj_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_adjustments WHERE status = 'draft' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') LIMIT 1")"
+if [[ -z "$adj_id" ]]; then
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.create_supplier_adjustment((SELECT id FROM public.companies WHERE legal_name = 'Phase Three A'), (SELECT id FROM public.suppliers WHERE supplier_code = 'S001' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A')), 'supplier_debit_note', '2026-12-22', jsonb_build_array(jsonb_build_object('description', 'Concurrent note', 'amount', '7', 'expense_account_id', (SELECT id FROM public.chart_of_accounts WHERE company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') AND code = '6000'))));"
+  adj_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_adjustments WHERE status = 'draft' AND company_id = (SELECT id FROM public.companies WHERE legal_name = 'Phase Three A') ORDER BY adjustment_date DESC LIMIT 1")"
+fi
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_adjustment_result('${adj_id}', 'concurrent-adj');" >/tmp/phase3-adj-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_adjustment_result('${adj_id}', 'concurrent-adj');" >/tmp/phase3-adj-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+if [[ "$status_a" -ne 0 || "$status_b" -ne 0 ]]; then
+  echo "Concurrent adjustment posting expected both calls to return a result"
+  cat /tmp/phase3-adj-a.log /tmp/phase3-adj-b.log
+  exit 1
+fi
+adj_journals="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.journal_entries WHERE source_id = '${adj_id}' AND source_type = 'supplier_debit_note' AND status = 'posted'")"
+if [[ "$adj_journals" != "1" ]]; then
+  echo "Concurrent adjustment posting created ${adj_journals} journals"
+  cat /tmp/phase3-adj-a.log /tmp/phase3-adj-b.log
+  exit 1
+fi
+
+owner_line="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT l.id FROM public.purchase_order_lines l JOIN public.purchase_orders p ON p.id = l.purchase_order_id WHERE l.description = 'Owner line'")"
+owner_po="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT purchase_order_id FROM public.purchase_order_lines WHERE id = '${owner_line}'")"
+company_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.companies WHERE legal_name = 'Phase Three A'")"
+supplier_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.suppliers WHERE supplier_code = 'S001' AND company_id = '${company_a}'")"
+expense_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.chart_of_accounts WHERE company_id = '${company_a}' AND code = '6000'")"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.create_supplier_bill('${company_a}', '${supplier_a}', 'PO-RACE-A', '2026-12-21', '2026-12-21', '2027-01-20', jsonb_build_array(jsonb_build_object('description', 'Race A', 'quantity', '3', 'unit_price', '4', 'expense_account_id', '${expense_a}', 'purchase_order_line_id', '${owner_line}')), 'MYR', 1, 'exclusive', '${owner_po}'); SELECT public.create_supplier_bill('${company_a}', '${supplier_a}', 'PO-RACE-B', '2026-12-21', '2026-12-21', '2027-01-20', jsonb_build_array(jsonb_build_object('description', 'Race B', 'quantity', '3', 'unit_price', '4', 'expense_account_id', '${expense_a}', 'purchase_order_line_id', '${owner_line}')), 'MYR', 1, 'exclusive', '${owner_po}');"
+bill_race_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'PO-RACE-A'")"
+bill_race_b="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'PO-RACE-B'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_bill_result('${bill_race_a}', 'po-race-a');" >/tmp/phase3-inv-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_bill_result('${bill_race_b}', 'po-race-b');" >/tmp/phase3-inv-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+posted_race="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.supplier_bills WHERE supplier_invoice_number IN ('PO-RACE-A', 'PO-RACE-B') AND status = 'posted'")"
+invoiced_race="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT invoiced_quantity FROM public.purchase_order_lines WHERE id = '${owner_line}'")"
+if [[ "$posted_race" != "1" || "$invoiced_race" != "5.0000" ]]; then
+  echo "Concurrent PO invoicing expected one posted bill and invoiced quantity 5, got ${posted_race} and ${invoiced_race}"
+  cat /tmp/phase3-inv-a.log /tmp/phase3-inv-b.log
+  exit 1
+fi
+
+req_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.purchase_requisitions WHERE description = 'Concurrent conversion'")"
+if [[ -z "$req_id" ]]; then
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.create_purchase_requisition('${company_a}', '2026-12-22', '[{\"description\":\"Race convert\",\"quantity\":\"5\",\"estimated_unit_price\":\"2\"}]'::jsonb, NULL, NULL, 'Concurrent conversion');"
+  req_id="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.purchase_requisitions WHERE description = 'Concurrent conversion'")"
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.submit_purchase_requisition('${req_id}'); SELECT public.approve_purchase_requisition('${req_id}', true, 'ok');"
+fi
+req_line="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.purchase_requisition_lines WHERE requisition_id = '${req_id}'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.convert_purchase_requisition_result('${req_id}', '${supplier_a}', '2026-12-22', jsonb_build_array(jsonb_build_object('description', 'Race convert', 'quantity', '5', 'unit_price', '2', 'requisition_line_id', '${req_line}')), 'conv-race-a');" >/tmp/phase3-conv-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.convert_purchase_requisition_result('${req_id}', '${supplier_a}', '2026-12-22', jsonb_build_array(jsonb_build_object('description', 'Race convert', 'quantity', '5', 'unit_price', '2', 'requisition_line_id', '${req_line}')), 'conv-race-b');" >/tmp/phase3-conv-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+converted_qty="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT converted_quantity FROM public.purchase_requisition_lines WHERE id = '${req_line}'")"
+conv_success=0
+grep -q '"outcome": "created"' /tmp/phase3-conv-a.log && conv_success=$((conv_success + 1))
+grep -q '"outcome": "created"' /tmp/phase3-conv-b.log && conv_success=$((conv_success + 1))
+if [[ "$conv_success" -ne 1 || "$converted_qty" != "5.0000" ]]; then
+  echo "Concurrent requisition conversion expected one success and quantity 5, got ${conv_success} and ${converted_qty}"
+  cat /tmp/phase3-conv-a.log /tmp/phase3-conv-b.log
+  exit 1
+fi
+
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.create_supplier('${company_a}', 'SRACE', 'Race credit', NULL, NULL, NULL, 'MYR', 0, 50); SELECT public.create_supplier_bill('${company_a}', (SELECT id FROM public.suppliers WHERE supplier_code = 'SRACE'), 'RACE-A', '2026-12-22', '2026-12-22', '2027-01-21', jsonb_build_array(jsonb_build_object('description', 'Race A', 'quantity', '1', 'unit_price', '30', 'expense_account_id', '${expense_a}'))); SELECT public.create_supplier_bill('${company_a}', (SELECT id FROM public.suppliers WHERE supplier_code = 'SRACE'), 'RACE-B', '2026-12-22', '2026-12-22', '2027-01-21', jsonb_build_array(jsonb_build_object('description', 'Race B', 'quantity', '1', 'unit_price', '30', 'expense_account_id', '${expense_a}')));"
+race_bill_a="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'RACE-A'")"
+race_bill_b="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'RACE-B'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_bill_result('${race_bill_a}', 'race-a');" >/tmp/phase3-credit-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.post_supplier_bill_result('${race_bill_b}', 'race-b');" >/tmp/phase3-credit-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+credit_posted="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.supplier_bills WHERE supplier_invoice_number IN ('RACE-A', 'RACE-B') AND status = 'posted'")"
+if [[ "$credit_posted" != "1" ]]; then
+  echo "Concurrent supplier credit posting expected exactly one success, got ${credit_posted}"
+  cat /tmp/phase3-credit-a.log /tmp/phase3-credit-b.log
+  exit 1
+fi
+
+rev_bill="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT id FROM public.supplier_bills WHERE supplier_invoice_number = 'LIM-NULL'")"
+set +e
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.reverse_supplier_bill_result('${rev_bill}', 'concurrent reversal', 'rev-concurrent');" >/tmp/phase3-rev-a.log 2>&1 &
+pid_a=$!
+sudo -u postgres psql -d "${DB_NAME}" -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', false); SELECT public.reverse_supplier_bill_result('${rev_bill}', 'concurrent reversal', 'rev-concurrent');" >/tmp/phase3-rev-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"
+status_a=$?
+wait "$pid_b"
+status_b=$?
+set -e
+if [[ "$status_a" -ne 0 || "$status_b" -ne 0 ]]; then
+  echo "Concurrent bill reversal expected both calls to return a result"
+  cat /tmp/phase3-rev-a.log /tmp/phase3-rev-b.log
+  exit 1
+fi
+rev_status="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT status FROM public.supplier_bills WHERE id = '${rev_bill}'")"
+rev_journals="$(sudo -u postgres psql -d "${DB_NAME}" -Atc "SELECT count(*) FROM public.journal_entries WHERE reversal_of_id = (SELECT journal_id FROM public.supplier_bills WHERE id = '${rev_bill}')")"
+if [[ "$rev_status" != "reversed" || "$rev_journals" != "1" ]]; then
+  echo "Concurrent bill reversal left status ${rev_status} and ${rev_journals} reversal journals"
+  cat /tmp/phase3-rev-a.log /tmp/phase3-rev-b.log
+  exit 1
+fi
 
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/phase1_concurrency.sql"
 set +e

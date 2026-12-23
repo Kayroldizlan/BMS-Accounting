@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { requireApiUser } from "@/lib/accounting/http";
+import { apFailure } from "@/lib/ap/http";
 import { apOutcomeStatus } from "@/lib/ap/response";
 import { allocationSchema } from "@/lib/ap/schemas";
 import { allocateSupplierPayment } from "@/lib/ap/service";
@@ -18,6 +19,6 @@ export async function POST(
     const result = await allocateSupplierPayment(id, parsed.data) as { outcome?: string };
     return NextResponse.json(result, { status: apOutcomeStatus(result?.outcome) });
   } catch (error) {
-    return accountingError(error);
+    return apFailure(error);
   }
 }

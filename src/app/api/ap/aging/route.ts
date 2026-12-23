@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { requireApiUser } from "@/lib/accounting/http";
+import { apFailure } from "@/lib/ap/http";
 import { agingSchema } from "@/lib/ap/schemas";
 import { apAging } from "@/lib/ap/service";
 
@@ -17,6 +18,6 @@ export async function GET(request: Request) {
     const rows = await apAging(parsed.data.companyId, parsed.data.asOf);
     return NextResponse.json({ aging: rows });
   } catch (error) {
-    return accountingError(error);
+    return apFailure(error);
   }
 }

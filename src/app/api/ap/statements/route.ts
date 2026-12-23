@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { requireApiUser } from "@/lib/accounting/http";
+import { apFailure } from "@/lib/ap/http";
 import { statementSchema } from "@/lib/ap/schemas";
 import { supplierStatement } from "@/lib/ap/service";
 
@@ -19,6 +20,6 @@ export async function GET(request: Request) {
     const rows = await supplierStatement(parsed.data.companyId, parsed.data.supplierId, parsed.data.from, parsed.data.to);
     return NextResponse.json({ statement: rows });
   } catch (error) {
-    return accountingError(error);
+    return apFailure(error);
   }
 }

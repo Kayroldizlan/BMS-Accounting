@@ -23,7 +23,7 @@ Business rules that affect books run on the server. The browser never receives t
 
 Accounts receivable posting, receipt allocation, and sales order fulfilment are database functions. Fulfilment updates order quantities only. Revenue is recognized when the sales invoice is posted.
 
-Accounts payable posting, payment allocation, and goods receipt are database functions. A goods receipt updates purchase-order quantities only and does not create a journal. A supplier payment debits supplier advances and credits bank. Allocation then debits accounts payable and credits supplier advances, with realised foreign exchange in the same transaction.
+Accounts payable posting, payment allocation, and goods receipt are database functions. A goods receipt updates purchase-order quantities only and does not create a journal. A supplier payment debits supplier advances and credits bank. Allocation then debits accounts payable and credits supplier advances, with realised foreign exchange in the same transaction. Supplier credit notes store net, tax, and gross amounts separately. A standalone credit note reduces accounts payable when posted and stays unallocated until it is applied to a bill.
 
 ## Modules
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { accountingError, requireApiUser } from "@/lib/accounting/http";
+import { requireApiUser } from "@/lib/accounting/http";
+import { apFailure } from "@/lib/ap/http";
 import { companyIdFrom, invalid } from "@/lib/ar/http";
 import { supplierCreateSchema } from "@/lib/ap/schemas";
 import { createSupplier } from "@/lib/ap/service";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
     .order("supplier_code");
   if (query) builder = builder.ilike("registered_name", `%${query}%`);
   const { data, error } = await builder;
-  if (error) return accountingError(new Error(error.message));
+  if (error) return apFailure(new Error(error.message));
   return NextResponse.json({ suppliers: data ?? [] });
 }
 
@@ -31,6 +32,6 @@ export async function POST(request: Request) {
     const id = await createSupplier(parsed.data);
     return NextResponse.json({ outcome: "created", id }, { status: 201 });
   } catch (error) {
-    return accountingError(error);
+    return apFailure(error);
   }
 }
