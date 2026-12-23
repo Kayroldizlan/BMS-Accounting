@@ -52,3 +52,4 @@
 - No deployment was performed.
 - Source documents and report screens were not built.
 - `pending_approval` was not added because no approval architecture exists.
+- The Phase 1 completion report is in `docs/PHASE1_REPORT.md`.
