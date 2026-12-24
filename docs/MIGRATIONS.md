@@ -26,6 +26,9 @@ Apply these only after Phase 0 approval, and never against production without a 
 | 202612230020 | `supabase/migrations/202612230020_phase3_ap_remediation_security.sql` | Merged to develop, not applied to production | Remediation grants, RLS, and posted-adjustment immutability |
 | 202612230021 | `supabase/migrations/202612230021_phase3_ap_reporting.sql` | Merged to develop, not applied to production | Multi-currency supplier statements, AP aging carrying amounts, and AP reconciliation |
 | 202612230022 | `supabase/migrations/202612230022_phase3_1_ap_hardening.sql` | Created, not applied to production | AP reversal effective dates and historical as-of reporting |
+| 202612230023 | `supabase/migrations/202612230023_operations_schema.sql` | Created, not applied to production | Inventory, cash operations, assets, equity, and extra journal source types |
+| 202612230024 | `supabase/migrations/202612230024_operations_functions.sql` | Created, not applied to production | Default chart bootstrap, operations posting, P&L, balance sheet, and cash flow |
+| 202612230025 | `supabase/migrations/202612230025_operations_security.sql` | Created, not applied to production | Operations row-level security and function grants |
 
 Migration `202612230014` is forward-only. A rollback would restore the previous function definitions in a later migration. Reversed fulfilments and their idempotency keys are retained.
 
@@ -34,7 +37,7 @@ Migration `202612230014` is forward-only. A rollback would restore the previous 
 | Version | Purpose |
 | --- | --- |
 | Phase 3 | Merged to develop in `202612230015` to `202612230021`, not applied to production |
-| Phase 4 | Inventory and stock management, not started |
+| Phase 4 | Inventory schema and posting created in `202612230023` to `202612230025`, not applied to production |
 | Phase 5 | MyInvois signing, live submission, and later report views |
 
 Phase 0 created `accounting_periods` and `document_sequences`. Phase 1 posting uses `fiscal_years` and `fiscal_periods`, and journal numbers come from `document_sequences`. `accounting_periods` is retained and is not used for posting. None of these migrations have been applied to production.

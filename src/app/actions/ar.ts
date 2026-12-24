@@ -1,0 +1,171 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import {
+  acceptQuotation,
+  allocateReceipt,
+  convertQuotation,
+  createCreditNote,
+  createCustomer,
+  createDebitNote,
+  createQuotation,
+  createReceipt,
+  createSalesInvoice,
+  createSalesOrder,
+  postCreditNote,
+  postDebitNote,
+  postReceipt,
+  postSalesInvoice,
+} from "@/lib/ar/service";
+import { addDays, todayIso } from "@/lib/workspace/format";
+import { optional, required, runAction } from "@/app/actions/helpers";
+import type { ActionState } from "@/components/workspace/action-form";
+
+function lineFrom(formData: FormData) {
+  return [{
+    description: required(formData, "description"),
+    quantity: required(formData, "quantity"),
+    unitPrice: required(formData, "unitPrice"),
+    discountAmount: "0",
+  }];
+}
+
+export async function createCustomerAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/customers", async (companyId) => {
+    await createCustomer({
+      companyId,
+      code: required(formData, "code"),
+      name: required(formData, "name"),
+      customerType: (optional(formData, "customerType") as "individual" | "business") ?? "business",
+      residency: "local",
+      currency: "MYR",
+      email: optional(formData, "email") ?? null,
+      phone: optional(formData, "phone") ?? null,
+      tin: optional(formData, "tin") ?? null,
+    });
+  });
+}
+
+export async function createQuotationAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/quotations", async (companyId) => {
+    const date = optional(formData, "quotationDate") ?? todayIso();
+    await createQuotation({
+      companyId,
+      customerId: required(formData, "customerId"),
+      quotationDate: date,
+      expiryDate: optional(formData, "expiryDate") ?? addDays(date, 30),
+      priceMode: "exclusive",
+      documentDiscount: "0",
+      terms: "",
+      internalNotes: "",
+      lines: lineFrom(formData),
+    });
+  });
+}
+
+export async function acceptQuotationAction(formData: FormData) {
+  const id = required(formData, "id");
+  await acceptQuotation(id);
+  if (formData.get("convert") === "1") await convertQuotation(id);
+  revalidatePath("/app/sales/quotations");
+}
+
+export async function createOrderAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/orders", async (companyId) => {
+    await createSalesOrder({
+      companyId,
+      customerId: required(formData, "customerId"),
+      orderDate: optional(formData, "orderDate") ?? todayIso(),
+      lines: lineFrom(formData),
+    });
+  });
+}
+
+export async function createInvoiceAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/invoices", async (companyId) => {
+    const date = optional(formData, "invoiceDate") ?? todayIso();
+    await createSalesInvoice({
+      companyId,
+      customerId: required(formData, "customerId"),
+      invoiceDate: date,
+      dueDate: optional(formData, "dueDate") ?? addDays(date, 30),
+      currency: "MYR",
+      exchangeRate: "1",
+      priceMode: "exclusive",
+      documentDiscount: "0",
+      lines: lineFrom(formData),
+    });
+  });
+}
+
+export async function postInvoiceAction(formData: FormData) {
+  await postSalesInvoice(required(formData, "id"));
+  revalidatePath("/app/sales/invoices");
+}
+
+export async function createCreditNoteAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/credit-notes", async () => {
+    await createCreditNote({
+      invoiceId: required(formData, "invoiceId"),
+      noteDate: optional(formData, "noteDate") ?? todayIso(),
+      lines: [{
+        description: required(formData, "description"),
+        quantity: optional(formData, "quantity") ?? "1",
+        amount: required(formData, "amount"),
+        taxAmount: "0",
+      }],
+    });
+  });
+}
+
+export async function postCreditNoteAction(formData: FormData) {
+  await postCreditNote(required(formData, "id"));
+  revalidatePath("/app/sales/credit-notes");
+}
+
+export async function createDebitNoteAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/debit-notes", async (companyId) => {
+    await createDebitNote({
+      companyId,
+      customerId: required(formData, "customerId"),
+      noteDate: optional(formData, "noteDate") ?? todayIso(),
+      invoiceId: optional(formData, "invoiceId"),
+      lines: [{
+        description: required(formData, "description"),
+        amount: required(formData, "amount"),
+        taxAmount: "0",
+      }],
+    });
+  });
+}
+
+export async function postDebitNoteAction(formData: FormData) {
+  await postDebitNote(required(formData, "id"));
+  revalidatePath("/app/sales/debit-notes");
+}
+
+export async function createReceiptAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/receipts", async (companyId) => {
+    await createReceipt({
+      companyId,
+      customerId: required(formData, "customerId"),
+      receiptDate: optional(formData, "receiptDate") ?? todayIso(),
+      method: (optional(formData, "method") as "cash" | "bank" | "online" | "cheque") ?? "bank",
+      amount: required(formData, "amount"),
+      currency: "MYR",
+      exchangeRate: "1",
+    });
+  });
+}
+
+export async function postReceiptAction(formData: FormData) {
+  await postReceipt(required(formData, "id"));
+  revalidatePath("/app/receipts");
+}
+
+export async function allocateReceiptAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/receipts", async () => {
+    await allocateReceipt(required(formData, "receiptId"), required(formData, "invoiceId"), required(formData, "amount"));
+  });
+}
