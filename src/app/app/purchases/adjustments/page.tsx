@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { createAdjustmentAction, postAdjustmentAction, reverseAdjustmentAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -16,9 +18,9 @@ import { companySelect } from "@/lib/workspace/query";
 export default async function AdjustmentsPage() {
   const { company, locale } = await requireWorkspace();
   const [rows, suppliers, accounts] = await Promise.all([
-    companySelect<{ id: string; adjustment_number: string | null; adjustment_date: string; adjustment_type: string; status: string; total: string }>(
+    companySelect<{ id: string; adjustment_number: string | null; adjustment_date: string; adjustment_type: string; status: string; total: string; outstanding_amount: string }>(
       "supplier_adjustments",
-      "id, adjustment_number, adjustment_date, adjustment_type, status, total",
+      "id, adjustment_number, adjustment_date, adjustment_type, status, total, outstanding_amount",
       company.id,
       { column: "adjustment_date" },
     ),
@@ -39,12 +41,13 @@ export default async function AdjustmentsPage() {
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
       ) : (
         <RecordTable
-          columns={["Nombor", "Jenis", "Tarikh", "Jumlah", "Status", ""]}
+          columns={["Nombor", "Jenis", "Tarikh", "Jumlah", "Baki", "Status", ""]}
           rows={rows.map((row) => [
-            row.adjustment_number ?? "Draf",
+            <Link key={row.id} href={`/app/purchases/adjustments/${row.id}`} className="underline">{row.adjustment_number ?? "Draf"}</Link>,
             row.adjustment_type,
             row.adjustment_date,
             displayMoney(row.total),
+            displayMoney(row.outstanding_amount),
             <StatusBadge key={row.id} status={row.status} />,
             row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postAdjustmentAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
               <ActionForm key={`${row.id}-r`} action={reverseAdjustmentAction} submitLabel="Songsang">

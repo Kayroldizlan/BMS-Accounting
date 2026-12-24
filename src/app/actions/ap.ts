@@ -72,13 +72,25 @@ export async function convertRequisitionAction(_state: ActionState, formData: Fo
       orderDate: optional(formData, "orderDate") ?? todayIso(),
       currency: "MYR",
       exchangeRate: "1",
-      idempotencyKey: `req-${required(formData, "id")}`,
-      lines: [{
-        description: required(formData, "description"),
-        quantity: required(formData, "quantity"),
-        unitPrice: required(formData, "unitPrice"),
-        discountAmount: "0",
-      }],
+      idempotencyKey: crypto.randomUUID(),
+      lines: (() => {
+        const lines = formValues(formData, "requisitionLineId").flatMap((requisitionLineId, index) => {
+          const quantity = formValues(formData, "quantity")[index] ?? "";
+          const unitPrice = formValues(formData, "unitPrice")[index] ?? "";
+          const description = formValues(formData, "description")[index] ?? "";
+          if (!requisitionLineId || !quantity || quantity === "0") return [];
+          if (!description || !unitPrice) throw new Error("Setiap baris penukaran memerlukan keterangan dan harga.");
+          return [{
+            description,
+            quantity,
+            unitPrice,
+            discountAmount: "0",
+            requisitionLineId,
+          }];
+        });
+        if (lines.length === 0) throw new Error("Sekurang-kurangnya satu baris penukaran diperlukan.");
+        return lines;
+      })(),
     });
   });
 }
@@ -237,6 +249,17 @@ export async function reverseAdjustmentAction(_state: ActionState, formData: For
   return runAction("/app/purchases/adjustments", async () => {
     const { reverseSupplierAdjustment } = await import("@/lib/ap/service");
     await reverseSupplierAdjustment(required(formData, "id"), required(formData, "reason"));
+  });
+}
+
+export async function allocateSupplierCreditAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/adjustments", async () => {
+    const { allocateSupplierCredit } = await import("@/lib/ap/service");
+    await allocateSupplierCredit(required(formData, "id"), {
+      billId: required(formData, "billId"),
+      amount: required(formData, "amount"),
+      idempotencyKey: crypto.randomUUID(),
+    });
   });
 }
 

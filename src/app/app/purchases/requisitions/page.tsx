@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { approveRequisitionAction, createRequisitionAction, submitRequisitionAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -35,7 +37,7 @@ export default async function RequisitionsPage() {
         <RecordTable
           columns={["Nombor", "Tarikh", "Status", ""]}
           rows={rows.map((row) => [
-            row.requisition_number ?? "Draf",
+            <Link key={row.id} href={`/app/purchases/requisitions/${row.id}`} className="underline">{row.requisition_number ?? "Draf"}</Link>,
             row.requested_date,
             <StatusBadge key={row.id} status={row.status} />,
             <div key={`${row.id}-a`} className="flex gap-2">

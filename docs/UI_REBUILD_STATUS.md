@@ -19,6 +19,8 @@ Date: 2026-12-24.
 - Sales order fulfilment from the order detail screen, using `fulfil_sales_order_result`. Fulfilment updates quantities only and does not post a journal.
 - Accepted quotations can be converted to a sales order through `convertQuotation`
 - Purchase orders that have not been received or invoiced can be cancelled with a reason through `cancel_purchase_order`
+- Approved or partially converted requisitions can be converted to a purchase order. The screen shows requested, converted, and remaining quantities. Conversion creates a purchase order and does not post a journal.
+- A posted standalone supplier credit note can be allocated to an open bill of the same supplier and currency. The screen shows credit and bill balances. Allocation updates subledger balances only and does not create a new journal.
 
 ## Assumptions
 
@@ -46,10 +48,9 @@ Date: 2026-12-24.
 
 ## Next
 
-- CI for commit `bd7c1f73` passed both `phase0` checks
+- CI for commit `74f455ca` passed both `phase0` checks
 - Apply pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
-- Retest order fulfilment, quotation conversion, purchase-order cancel, multi-line documents, and reversals against the migrated BMS-Accounting database
-- Requisition conversion and supplier credit allocation still have server functions but no complete screen
+- Retest requisition conversion, supplier credit allocation, order fulfilment, and reversals against the migrated BMS-Accounting database. These screens have not been exercised against Supabase in this change.
 
 ## Migrations
 
