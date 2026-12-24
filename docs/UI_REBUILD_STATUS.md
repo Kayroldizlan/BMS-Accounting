@@ -36,7 +36,9 @@ Date: 2026-12-24.
 ## Waiting on the database
 
 - Hosted project `biyzbxehjahrgitpchtx` has migrations `202612230001` through `202612230012` only. Later document, reversal, and operations actions need migrations that are not applied there.
+- The hosted migration ledger stores those applied names with timestamp versions, not the filename prefixes `202612230001` through `202612230012`. The CLI matches history by version, so a push can treat the local files as unapplied until the ledger is reconciled.
 - Migrations `202612230013` through `202612230025` are not applied on that project. Screens that call those functions cannot complete until the migrations are applied.
+- Functions that call `digest` in migrations `202612230013`, `202612230014`, `202612230016`, and `202612230019` now set `search_path` to `public, extensions, pg_temp`. That code change has not been applied to the hosted project.
 - This change did not run database tests, typecheck, lint, or build. Multi-line create, cancel, and reversal are wired to existing server functions only.
 - Local `/app` routes still redirect to `/setup` while Supabase public keys are absent.
 
@@ -49,7 +51,7 @@ Date: 2026-12-24.
 ## Next
 
 - CI for commit `74f455ca` passed both `phase0` checks
-- Apply pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
+- The `digest` search-path change is in the migration files. Do not push hosted migrations until the timestamp ledger versions are reconciled and a push is separately approved.
 - Retest requisition conversion, supplier credit allocation, order fulfilment, and reversals against the migrated BMS-Accounting database. These screens have not been exercised against Supabase in this change.
 
 ## Migrations

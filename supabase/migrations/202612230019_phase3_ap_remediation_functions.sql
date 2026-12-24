@@ -552,7 +552,7 @@ CREATE OR REPLACE FUNCTION public.post_supplier_bill_result(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_bill public.supplier_bills%ROWTYPE;
@@ -836,7 +836,7 @@ CREATE OR REPLACE FUNCTION public.create_purchase_order(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_id uuid;
@@ -951,7 +951,7 @@ CREATE OR REPLACE FUNCTION public.convert_purchase_requisition_result(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_req public.purchase_requisitions%ROWTYPE;

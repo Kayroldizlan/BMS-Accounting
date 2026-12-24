@@ -53,7 +53,7 @@ CREATE OR REPLACE FUNCTION public.fulfilment_request_hash(
 RETURNS text
 LANGUAGE sql
 IMMUTABLE
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
   SELECT encode(digest(public.fulfilment_request_canonical(p_order_id, p_fulfilment_date, p_lines), 'sha256'), 'hex');
 $$;
@@ -90,7 +90,7 @@ CREATE OR REPLACE FUNCTION public.fulfil_sales_order(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_order public.sales_orders%ROWTYPE;

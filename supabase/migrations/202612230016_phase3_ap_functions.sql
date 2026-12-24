@@ -631,7 +631,7 @@ CREATE OR REPLACE FUNCTION public.post_goods_received_note_result(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_grn public.goods_received_notes%ROWTYPE;
@@ -843,7 +843,7 @@ CREATE OR REPLACE FUNCTION public.post_supplier_bill_result(p_bill_id uuid, p_id
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_bill public.supplier_bills%ROWTYPE;
