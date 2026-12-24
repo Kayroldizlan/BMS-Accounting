@@ -5,6 +5,7 @@ type Row = Record<string, unknown>;
 class DemoQuery implements PromiseLike<{ data: Row[] | Row | null; error: null; count: number | null }> {
   private filters: Array<(row: Row) => boolean> = [];
   private orderBy: { column: string; ascending: boolean } | null = null;
+  private rowLimit: number | null = null;
   private countExact = false;
   private head = false;
   private singleMode: "many" | "single" | "maybe" = "many";
@@ -32,6 +33,11 @@ class DemoQuery implements PromiseLike<{ data: Row[] | Row | null; error: null; 
     return this;
   }
 
+  limit(count: number) {
+    this.rowLimit = count;
+    return this;
+  }
+
   maybeSingle() {
     this.singleMode = "maybe";
     return this;
@@ -53,6 +59,7 @@ class DemoQuery implements PromiseLike<{ data: Row[] | Row | null; error: null; 
         return ascending ? a.localeCompare(b) : b.localeCompare(a);
       });
     }
+    if (this.rowLimit !== null) rows = rows.slice(0, this.rowLimit);
     return rows;
   }
 
