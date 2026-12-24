@@ -29,10 +29,11 @@ Accounts payable posting, payment allocation, and goods receipt are database fun
 
 | Module | Phase 0 responsibility |
 | --- | --- |
-| `src/app` | Routes, server actions, setup and authentication screens |
+| `src/app` | Routes, server actions, setup, authentication, and ERP screens |
 | `src/lib/auth` | Session context and the permission catalogue |
 | `src/lib/supabase` | Browser, server, proxy, and admin clients |
 | `src/lib/accounting` | MYR decimal arithmetic, balance check, financial-year calendar |
+| `src/lib/ops` | Cash sales, expenses, inventory, assets, equity, and financial statements |
 | `src/lib/myinvois` | Official hosts, API client, status mapping, retry delay |
 | `src/lib/crypto` | AES-256-GCM encryption for stored integration secrets |
 | `supabase/migrations` | Versioned schema, RLS, and bootstrap functions |

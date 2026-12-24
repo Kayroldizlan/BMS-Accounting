@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getSessionContext } from "@/lib/auth/session";
 import { readPublicEnv } from "@/lib/env";
+import { getLocale } from "@/lib/i18n/locale";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,15 @@ export default async function AuthenticatedLayout({
     redirect("/sign-in");
   }
 
+  const locale = await getLocale();
+
   return (
     <AppShell
       email={session.email}
       companies={session.companies}
       activeCompanyId={session.activeCompany?.id ?? null}
+      locale={locale}
+      permissions={session.activeCompany?.permissions ?? []}
     >
       {children}
     </AppShell>
