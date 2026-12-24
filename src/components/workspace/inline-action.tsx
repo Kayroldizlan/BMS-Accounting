@@ -1,4 +1,6 @@
-export function InlineAction({
+import { isDemoReadSession } from "@/lib/demo/request";
+
+export async function InlineAction({
   action,
   id,
   label,
@@ -7,6 +9,8 @@ export function InlineAction({
   id: string;
   label: string;
 }) {
+  if (await isDemoReadSession()) return null;
+
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />

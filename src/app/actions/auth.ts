@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { COMPANY_COOKIE } from "@/lib/auth/session";
+import { DEMO_COOKIE, isLocalDemoAuthEnabled } from "@/lib/demo/auth";
 import { readPublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -84,7 +85,22 @@ export async function signOutAction(): Promise<void> {
   }
   const cookieStore = await cookies();
   cookieStore.delete(COMPANY_COOKIE);
+  cookieStore.delete(DEMO_COOKIE);
   redirect("/sign-in");
+}
+
+export async function startDemoAction(): Promise<void> {
+  if (!isLocalDemoAuthEnabled()) {
+    redirect("/sign-in");
+  }
+  const cookieStore = await cookies();
+  cookieStore.set(DEMO_COOKIE, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/",
+  });
+  redirect("/app");
 }
 
 export async function selectCompanyAction(formData: FormData): Promise<void> {

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { DEMO_COOKIE, isLocalDemoAuthEnabled } from "@/lib/demo/auth";
 import { readPublicEnv } from "@/lib/env";
 
 const PUBLIC_PATHS = ["/", "/setup", "/sign-in", "/sign-up", "/auth/callback"];
@@ -44,8 +45,9 @@ export async function updateSession(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
+  const demoSignedIn = isLocalDemoAuthEnabled() && request.cookies.get(DEMO_COOKIE)?.value === "1";
 
-  if (!signedIn && request.nextUrl.pathname.startsWith("/app")) {
+  if (!signedIn && !demoSignedIn && request.nextUrl.pathname.startsWith("/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
     const redirectResponse = NextResponse.redirect(url);
@@ -56,7 +58,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (
-    signedIn &&
+    (signedIn || demoSignedIn) &&
     (request.nextUrl.pathname === "/sign-in" || request.nextUrl.pathname === "/sign-up")
   ) {
     const url = request.nextUrl.clone();

@@ -6,14 +6,14 @@ import { Field } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 
 export default async function SalesOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { company } = await requireWorkspace();
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: order } = await supabase
     .from("sales_orders")
     .select("id, order_number, order_date, status")

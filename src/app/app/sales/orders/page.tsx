@@ -13,7 +13,7 @@ import { requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export default async function SalesOrdersPage() {
   const { company, locale } = await requireWorkspace();
@@ -26,7 +26,7 @@ export default async function SalesOrdersPage() {
     ),
     customerOptions(company.id),
   ]);
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: fulfilments } = await supabase
     .from("sales_order_fulfilments")
     .select("id, order_id, fulfilment_number, fulfilment_date, status")

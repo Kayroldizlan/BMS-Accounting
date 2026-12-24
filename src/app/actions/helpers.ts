@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 
 import type { ActionState } from "@/components/workspace/action-form";
+import { rejectDemoWrite } from "@/lib/demo/request";
 import { requireWorkspace } from "@/lib/workspace/access";
 
 export async function runAction(
@@ -8,6 +9,7 @@ export async function runAction(
   work: (companyId: string) => Promise<void>,
 ): Promise<ActionState> {
   try {
+    await rejectDemoWrite();
     const { company } = await requireWorkspace();
     await work(company.id);
     revalidatePath(path);

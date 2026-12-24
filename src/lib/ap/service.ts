@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import type { z } from "zod";
 import type {
   adjustmentCreateSchema,
@@ -20,7 +20,7 @@ import type {
 } from "@/lib/ap/schemas";
 
 async function rpc(name: string, args: Record<string, unknown>) {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw new Error(error.message);
   return data;

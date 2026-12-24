@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { signInAction } from "@/app/actions/auth";
+import { signInAction, startDemoAction } from "@/app/actions/auth";
+import { isLocalDemoAuthEnabled } from "@/lib/demo/auth";
 import { AuthForm } from "@/components/auth-form";
 import {
   Card,
@@ -39,6 +40,16 @@ export default function SignInPage() {
               </Link>
             </p>
           )}
+          {isLocalDemoAuthEnabled() ? (
+            <form action={startDemoAction}>
+              <button type="submit" className="text-sm underline">
+                Demo login
+              </button>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Demo session. Synthetic display data only. No Supabase user is created.
+              </p>
+            </form>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             No account yet?{" "}
             <Link className="underline" href="/sign-up">

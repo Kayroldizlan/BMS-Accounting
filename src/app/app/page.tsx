@@ -10,7 +10,7 @@ import { trialBalance } from "@/lib/accounting/service";
 import { apAging } from "@/lib/ap/service";
 import { arAging } from "@/lib/ar/service";
 import { t } from "@/lib/i18n/messages";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney } from "@/lib/workspace/format";
 import { getWorkspacePeriod } from "@/lib/workspace/period";
@@ -24,7 +24,7 @@ export default async function AppHomePage({
   const { session, company, locale } = await requireWorkspace();
   const params = await searchParams;
   const period = await getWorkspacePeriod(params);
-  const supabase = await createClient();
+  const supabase = await createReadClient();
 
   const [{ count: accountCount }, { data: years }, customerCount, invoiceCount, billCount] = await Promise.all([
     supabase.from("chart_of_accounts").select("id", { count: "exact", head: true }).eq("company_id", company.id),

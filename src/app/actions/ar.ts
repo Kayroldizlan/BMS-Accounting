@@ -21,8 +21,10 @@ import {
 import { addDays, todayIso } from "@/lib/workspace/format";
 import { amountLines, optional, quantityPriceLines, required, runAction } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
+import { rejectDemoWrite } from "@/lib/demo/request";
 
 export async function createCustomerAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/customers", async (companyId) => {
     await createCustomer({
       companyId,
@@ -39,6 +41,7 @@ export async function createCustomerAction(_state: ActionState, formData: FormDa
 }
 
 export async function createQuotationAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/quotations", async (companyId) => {
     const date = optional(formData, "quotationDate") ?? todayIso();
     await createQuotation({
@@ -56,6 +59,7 @@ export async function createQuotationAction(_state: ActionState, formData: FormD
 }
 
 export async function acceptQuotationAction(formData: FormData) {
+  await rejectDemoWrite();
   const id = required(formData, "id");
   await acceptQuotation(id);
   if (formData.get("convert") === "1") await convertQuotation(id);
@@ -64,12 +68,14 @@ export async function acceptQuotationAction(formData: FormData) {
 }
 
 export async function convertQuotationAction(formData: FormData) {
+  await rejectDemoWrite();
   await convertQuotation(required(formData, "id"));
   revalidatePath("/app/sales/quotations");
   revalidatePath("/app/sales/orders");
 }
 
 export async function createOrderAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/orders", async (companyId) => {
     await createSalesOrder({
       companyId,
@@ -81,6 +87,7 @@ export async function createOrderAction(_state: ActionState, formData: FormData)
 }
 
 export async function createInvoiceAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/invoices", async (companyId) => {
     const date = optional(formData, "invoiceDate") ?? todayIso();
     await createSalesInvoice({
@@ -98,17 +105,20 @@ export async function createInvoiceAction(_state: ActionState, formData: FormDat
 }
 
 export async function postInvoiceAction(formData: FormData) {
+  await rejectDemoWrite();
   await postSalesInvoice(required(formData, "id"));
   revalidatePath("/app/sales/invoices");
 }
 
 export async function cancelInvoiceAction(formData: FormData) {
+  await rejectDemoWrite();
   const { cancelSalesInvoice } = await import("@/lib/ar/service");
   await cancelSalesInvoice(required(formData, "id"));
   revalidatePath("/app/sales/invoices");
 }
 
 export async function fulfilOrderAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/orders", async () => {
     const { fulfilSalesOrder } = await import("@/lib/ar/service");
     const { formValues } = await import("@/app/actions/helpers");
@@ -125,6 +135,7 @@ export async function fulfilOrderAction(_state: ActionState, formData: FormData)
 }
 
 export async function reverseFulfilmentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/orders", async () => {
     const { reverseSalesOrderFulfilment } = await import("@/lib/ar/service");
     await reverseSalesOrderFulfilment(
@@ -136,6 +147,7 @@ export async function reverseFulfilmentAction(_state: ActionState, formData: For
 }
 
 export async function createCreditNoteAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/credit-notes", async () => {
     await createCreditNote({
       invoiceId: required(formData, "invoiceId"),
@@ -146,11 +158,13 @@ export async function createCreditNoteAction(_state: ActionState, formData: Form
 }
 
 export async function postCreditNoteAction(formData: FormData) {
+  await rejectDemoWrite();
   await postCreditNote(required(formData, "id"));
   revalidatePath("/app/sales/credit-notes");
 }
 
 export async function createDebitNoteAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/sales/debit-notes", async (companyId) => {
     await createDebitNote({
       companyId,
@@ -167,11 +181,13 @@ export async function createDebitNoteAction(_state: ActionState, formData: FormD
 }
 
 export async function postDebitNoteAction(formData: FormData) {
+  await rejectDemoWrite();
   await postDebitNote(required(formData, "id"));
   revalidatePath("/app/sales/debit-notes");
 }
 
 export async function createReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/receipts", async (companyId) => {
     await createReceipt({
       companyId,
@@ -186,11 +202,13 @@ export async function createReceiptAction(_state: ActionState, formData: FormDat
 }
 
 export async function postReceiptAction(formData: FormData) {
+  await rejectDemoWrite();
   await postReceipt(required(formData, "id"));
   revalidatePath("/app/receipts");
 }
 
 export async function allocateReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/receipts", async () => {
     await allocateReceipt(required(formData, "receiptId"), required(formData, "invoiceId"), required(formData, "amount"));
   });

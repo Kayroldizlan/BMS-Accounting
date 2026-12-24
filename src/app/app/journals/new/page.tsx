@@ -12,7 +12,7 @@ import { accountOptions } from "@/lib/workspace/lookups";
 
 export default async function NewJournalPage() {
   const { session, company, locale } = await requireWorkspace();
-  if (!hasPermission(session, "journal.draft")) {
+  if (!session.demo && !hasPermission(session, "journal.draft")) {
     return <Denied message={t(locale, "permissionDenied")} />;
   }
   const accounts = await accountOptions(company.id);

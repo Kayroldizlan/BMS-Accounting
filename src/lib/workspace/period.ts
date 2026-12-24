@@ -26,8 +26,9 @@ export async function getWorkspacePeriod(search?: {
   const [cookieYear, cookieMonth] = cookie.split(":");
   const today = todayIso();
   const current = fiscalPeriodFor(today);
-  const startYear = Number(search?.year ?? cookieYear ?? current.fiscalYearLabel.slice(0, 4));
-  const month = search?.month ?? cookieMonth ?? today.slice(0, 7);
+  const yearValue = search?.year || cookieYear || current.fiscalYearLabel.slice(0, 4);
+  const startYear = Number(yearValue);
+  const month = search?.month || cookieMonth || today.slice(0, 7);
   const periods = periodsForFiscalYear(Number.isFinite(startYear) ? startYear : Number(current.fiscalYearLabel.slice(0, 4)));
   const selected = periods.find((period) => period.startsOn.startsWith(month)) ?? fiscalPeriodFor(`${month}-01`);
 

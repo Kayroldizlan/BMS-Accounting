@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useDemoMode } from "@/components/workspace/demo-mode";
 
 export type ActionState = { error: string | null; success?: string | null };
 
@@ -16,6 +17,11 @@ export function ActionForm({
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
+  const demo = useDemoMode();
+
+  if (demo) {
+    return <p className="text-sm text-muted-foreground">Demo mode is read-only. This action is disabled.</p>;
+  }
 
   return (
     <form action={formAction} className="grid gap-3">

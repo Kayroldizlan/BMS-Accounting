@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { runAction, required } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
+import { rejectDemoWrite } from "@/lib/demo/request";
 
 function journalLines(formData: FormData) {
   const accountIds = formData.getAll("accountId").map((value) => String(value));
@@ -43,18 +44,21 @@ async function requirePermission(permission: string) {
 }
 
 export async function ensureChartAction(_state: ActionState, _formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/settings/accounts", async (companyId) => {
     await ensureDefaultChart(companyId);
   });
 }
 
 export async function createFiscalYearAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/settings/fiscal-years", async (companyId) => {
     await createFiscalYear(companyId, Number(required(formData, "startYear")));
   });
 }
 
 export async function createAccountAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/settings/accounts", async (companyId) => {
     const supabase = await createClient();
     const typeCode = required(formData, "accountTypeCode");
@@ -77,6 +81,7 @@ export async function createAccountAction(_state: ActionState, formData: FormDat
 }
 
 export async function configureMappingsAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/settings/mappings", async (companyId) => {
     const supabase = await createClient();
     const { error: arError } = await supabase.rpc("configure_ar_settings", {
@@ -104,6 +109,7 @@ export async function configureMappingsAction(_state: ActionState, formData: For
 }
 
 export async function createJournalAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/journals", async (companyId) => {
     await requirePermission("journal.draft");
     const parsed = draftJournalSchema.safeParse({
@@ -118,6 +124,7 @@ export async function createJournalAction(_state: ActionState, formData: FormDat
 }
 
 export async function postJournalAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("journal.post");
   await postJournal(required(formData, "id"));
   revalidatePath("/app/journals");
@@ -125,12 +132,14 @@ export async function postJournalAction(formData: FormData) {
 }
 
 export async function cancelJournalAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("journal.draft");
   await cancelDraftJournal(required(formData, "id"));
   revalidatePath("/app/journals");
 }
 
 export async function reverseJournalAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/journals", async () => {
     await requirePermission("journal.reverse");
     const parsed = reversalSchema.safeParse({
@@ -143,6 +152,7 @@ export async function reverseJournalAction(_state: ActionState, formData: FormDa
 }
 
 export async function postOpeningBalanceAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/opening-balances", async (companyId) => {
     await requirePermission("opening_balance.post");
     const parsed = openingBalanceSchema.safeParse({
@@ -157,24 +167,28 @@ export async function postOpeningBalanceAction(_state: ActionState, formData: Fo
 }
 
 export async function lockPeriodAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("period.lock");
   await lockFiscalPeriod(required(formData, "id"));
   revalidatePath("/app/settings/fiscal-years");
 }
 
 export async function unlockPeriodAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("period.lock");
   await unlockFiscalPeriod(required(formData, "id"));
   revalidatePath("/app/settings/fiscal-years");
 }
 
 export async function closePeriodAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("period.close");
   await closeFiscalPeriod(required(formData, "id"));
   revalidatePath("/app/settings/fiscal-years");
 }
 
 export async function reopenPeriodAction(formData: FormData) {
+  await rejectDemoWrite();
   await requirePermission("period.reopen");
   await reopenFiscalPeriod(required(formData, "id"));
   revalidatePath("/app/settings/fiscal-years");

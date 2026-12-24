@@ -12,7 +12,7 @@ import { companySelect } from "@/lib/workspace/query";
 
 export default async function OpeningBalancesPage() {
   const { session, company, locale } = await requireWorkspace();
-  if (!hasPermission(session, "opening_balance.post")) {
+  if (!session.demo && !hasPermission(session, "opening_balance.post")) {
     return <Denied message={t(locale, "permissionDenied")} />;
   }
 

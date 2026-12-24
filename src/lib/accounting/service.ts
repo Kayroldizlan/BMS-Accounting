@@ -2,14 +2,14 @@ import "server-only";
 
 import { assertBalancedJournal } from "@/lib/accounting/money";
 import type { draftJournalSchema, openingBalanceSchema } from "@/lib/accounting/schemas";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import type { z } from "zod";
 
 type DraftJournal = z.infer<typeof draftJournalSchema>;
 type OpeningBalances = z.infer<typeof openingBalanceSchema>;
 
 async function client() {
-  return createClient();
+  return createReadClient();
 }
 
 export async function createDraftJournal(input: DraftJournal) {

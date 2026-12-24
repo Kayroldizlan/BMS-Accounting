@@ -8,14 +8,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { contextHasPermission, getSessionContext } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export default async function SecurityPage() {
   const session = await getSessionContext();
   if (!session?.activeCompany) redirect("/app/onboarding");
 
   const canReadAudit = contextHasPermission(session, "audit.read");
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: events } = canReadAudit
     ? await supabase
         .from("audit_events")

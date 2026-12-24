@@ -7,18 +7,18 @@ import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 import { supplierOptions } from "@/lib/workspace/lookups";
 
 export default async function RequisitionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { session, company } = await requireWorkspace();
-  if (!hasPermission(session, "ap.po.create") && !hasPermission(session, "ap.requisition.create")) {
+  if (!session.demo && !hasPermission(session, "ap.po.create") && !hasPermission(session, "ap.requisition.create")) {
     return <Denied message="Anda tidak mempunyai kebenaran untuk halaman ini." />;
   }
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: requisition } = await supabase
     .from("purchase_requisitions")
     .select("id, requisition_number, requested_date, status, description, estimated_amount")

@@ -17,13 +17,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { contextHasPermission, getSessionContext } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export default async function BranchesPage() {
   const session = await getSessionContext();
   if (!session?.activeCompany) redirect("/app/onboarding");
 
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: branches } = await supabase
     .from("branches")
     .select("id, code, name, is_head_office, is_active")

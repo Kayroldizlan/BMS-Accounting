@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { DemoModeProvider } from "@/components/workspace/demo-mode";
 import { getSessionContext } from "@/lib/auth/session";
 import { readPublicEnv } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/locale";
@@ -24,14 +25,17 @@ export default async function AuthenticatedLayout({
   const locale = await getLocale();
 
   return (
-    <AppShell
-      email={session.email}
-      companies={session.companies}
-      activeCompanyId={session.activeCompany?.id ?? null}
-      locale={locale}
-      permissions={session.activeCompany?.permissions ?? []}
-    >
-      {children}
-    </AppShell>
+    <DemoModeProvider enabled={Boolean(session.demo)}>
+      <AppShell
+        email={session.email}
+        companies={session.companies}
+        activeCompanyId={session.activeCompany?.id ?? null}
+        locale={locale}
+        permissions={session.activeCompany?.permissions ?? []}
+        demo={Boolean(session.demo)}
+      >
+        {children}
+      </AppShell>
+    </DemoModeProvider>
   );
 }
