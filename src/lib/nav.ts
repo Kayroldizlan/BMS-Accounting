@@ -93,6 +93,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/app/reports/profit-loss", label: "profitLoss", permission: "report.read" },
       { href: "/app/reports/trial-balance", label: "trialBalance", permission: "report.read" },
       { href: "/app/reports/balance-sheet", label: "balanceSheet", permission: "report.read" },
+      { href: "/app/journals", label: "journals", permission: "journal.read" },
+      { href: "/app/opening-balances", label: "openingBalances", permission: "opening_balance.post" },
       { href: "/app/reports/ledger", label: "ledger", permission: "report.read" },
       { href: "/app/reports/cash-flow", label: "cashFlow", permission: "report.read" },
       { href: "/app/reports/cash-book", label: "cashBook", permission: "report.read" },

@@ -1,10 +1,46 @@
 "use server";
 
-import { createFiscalYear } from "@/lib/accounting/service";
+import { revalidatePath } from "next/cache";
+
+import {
+  cancelDraftJournal,
+  closeFiscalPeriod,
+  createDraftJournal,
+  createFiscalYear,
+  lockFiscalPeriod,
+  postJournal,
+  postOpeningBalances,
+  reopenFiscalPeriod,
+  reverseJournal,
+  unlockFiscalPeriod,
+} from "@/lib/accounting/service";
+import { draftJournalSchema, openingBalanceSchema, reversalSchema } from "@/lib/accounting/schemas";
 import { ensureDefaultChart } from "@/lib/ops/service";
 import { createClient } from "@/lib/supabase/server";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { runAction, required } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
+
+function journalLines(formData: FormData) {
+  const accountIds = formData.getAll("accountId").map((value) => String(value));
+  const descriptions = formData.getAll("lineDescription").map((value) => String(value));
+  const debits = formData.getAll("debit").map((value) => String(value).trim() || "0");
+  const credits = formData.getAll("credit").map((value) => String(value).trim() || "0");
+  return accountIds.map((accountId, index) => ({
+    accountId,
+    description: descriptions[index] ?? "",
+    debit: debits[index] ?? "0",
+    credit: credits[index] ?? "0",
+  }));
+}
+
+async function requirePermission(permission: string) {
+  const workspace = await requireWorkspace();
+  if (!hasPermission(workspace.session, permission)) {
+    throw new Error("Anda tidak mempunyai kebenaran untuk tindakan ini.");
+  }
+  return workspace;
+}
 
 export async function ensureChartAction(_state: ActionState, _formData: FormData) {
   return runAction("/app/settings/accounts", async (companyId) => {
@@ -65,4 +101,81 @@ export async function configureMappingsAction(_state: ActionState, formData: For
     });
     if (apError) throw new Error(apError.message);
   });
+}
+
+export async function createJournalAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/journals", async (companyId) => {
+    await requirePermission("journal.draft");
+    const parsed = draftJournalSchema.safeParse({
+      companyId,
+      journalDate: required(formData, "journalDate"),
+      description: required(formData, "description"),
+      lines: journalLines(formData),
+    });
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Jurnal tidak sah");
+    await createDraftJournal(parsed.data);
+  });
+}
+
+export async function postJournalAction(formData: FormData) {
+  await requirePermission("journal.post");
+  await postJournal(required(formData, "id"));
+  revalidatePath("/app/journals");
+  revalidatePath("/app/documents");
+}
+
+export async function cancelJournalAction(formData: FormData) {
+  await requirePermission("journal.draft");
+  await cancelDraftJournal(required(formData, "id"));
+  revalidatePath("/app/journals");
+}
+
+export async function reverseJournalAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/journals", async () => {
+    await requirePermission("journal.reverse");
+    const parsed = reversalSchema.safeParse({
+      reversalDate: required(formData, "reversalDate"),
+      reason: required(formData, "reason"),
+    });
+    if (!parsed.success) throw new Error("Tarikh dan sebab songsangan diperlukan");
+    await reverseJournal(required(formData, "id"), parsed.data.reversalDate, parsed.data.reason);
+  });
+}
+
+export async function postOpeningBalanceAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/opening-balances", async (companyId) => {
+    await requirePermission("opening_balance.post");
+    const parsed = openingBalanceSchema.safeParse({
+      companyId,
+      fiscalYearId: required(formData, "fiscalYearId"),
+      journalDate: required(formData, "journalDate"),
+      lines: journalLines(formData),
+    });
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Baki awal tidak sah");
+    await postOpeningBalances(parsed.data);
+  });
+}
+
+export async function lockPeriodAction(formData: FormData) {
+  await requirePermission("period.lock");
+  await lockFiscalPeriod(required(formData, "id"));
+  revalidatePath("/app/settings/fiscal-years");
+}
+
+export async function unlockPeriodAction(formData: FormData) {
+  await requirePermission("period.lock");
+  await unlockFiscalPeriod(required(formData, "id"));
+  revalidatePath("/app/settings/fiscal-years");
+}
+
+export async function closePeriodAction(formData: FormData) {
+  await requirePermission("period.close");
+  await closeFiscalPeriod(required(formData, "id"));
+  revalidatePath("/app/settings/fiscal-years");
+}
+
+export async function reopenPeriodAction(formData: FormData) {
+  await requirePermission("period.reopen");
+  await reopenFiscalPeriod(required(formData, "id"));
+  revalidatePath("/app/settings/fiscal-years");
 }
