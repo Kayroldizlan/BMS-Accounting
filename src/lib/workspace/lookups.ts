@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export async function customerOptions(companyId: string) {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data } = await supabase
     .from("customers")
     .select("id, customer_code, name")
@@ -11,7 +11,7 @@ export async function customerOptions(companyId: string) {
 }
 
 export async function supplierOptions(companyId: string) {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data } = await supabase
     .from("suppliers")
     .select("id, supplier_code, registered_name")
@@ -21,7 +21,7 @@ export async function supplierOptions(companyId: string) {
 }
 
 export async function accountOptions(companyId: string, typeCodes?: string[]) {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   let query = supabase
     .from("chart_of_accounts")
     .select("id, code, name, account_type_code")
@@ -35,7 +35,7 @@ export async function accountOptions(companyId: string, typeCodes?: string[]) {
 }
 
 export async function productOptions(companyId: string) {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data } = await supabase
     .from("products")
     .select("id, sku, name")

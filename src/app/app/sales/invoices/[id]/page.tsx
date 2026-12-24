@@ -5,14 +5,14 @@ import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney } from "@/lib/workspace/format";
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { company } = await requireWorkspace();
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: invoice } = await supabase
     .from("sales_invoices")
     .select("id, invoice_number, invoice_date, due_date, status, total, outstanding_amount, journal_id")

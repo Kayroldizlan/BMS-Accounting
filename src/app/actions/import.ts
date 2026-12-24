@@ -5,6 +5,7 @@ import { createSupplier } from "@/lib/ap/service";
 import { createProduct } from "@/lib/ops/service";
 import { required, runAction } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
+import { rejectDemoWrite } from "@/lib/demo/request";
 
 type PreviewRow = { code: string; name: string; extra?: string };
 
@@ -22,6 +23,7 @@ function parseCsv(text: string): PreviewRow[] {
 }
 
 export async function previewImportAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await rejectDemoWrite();
   const kind = required(formData, "kind");
   const csv = required(formData, "csv");
   const rows = parseCsv(csv);
@@ -30,6 +32,7 @@ export async function previewImportAction(_state: ActionState, formData: FormDat
 }
 
 export async function confirmImportAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/import", async (companyId) => {
     const kind = required(formData, "kind");
     const rows = parseCsv(required(formData, "csv"));

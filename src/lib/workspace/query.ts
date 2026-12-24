@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export async function companySelect<T extends Record<string, unknown>>(
   table: string,
@@ -6,7 +6,7 @@ export async function companySelect<T extends Record<string, unknown>>(
   companyId: string,
   order?: { column: string; ascending?: boolean },
 ): Promise<T[]> {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   let query = supabase.from(table).select(columns).eq("company_id", companyId);
   if (order) {
     query = query.order(order.column, { ascending: order.ascending ?? false });
@@ -17,7 +17,7 @@ export async function companySelect<T extends Record<string, unknown>>(
 }
 
 export async function companyCount(table: string, companyId: string): Promise<number> {
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { count, error } = await supabase
     .from(table)
     .select("id", { count: "exact", head: true })

@@ -13,6 +13,7 @@ export async function requireWorkspace() {
 }
 
 export function hasPermission(session: SessionContext, permission: string): boolean {
+  if (session.demo && !permission.endsWith(".read")) return false;
   return Boolean(session.activeCompany?.permissions.includes(permission as never));
 }
 

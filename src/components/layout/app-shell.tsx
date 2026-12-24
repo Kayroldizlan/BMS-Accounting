@@ -28,6 +28,7 @@ export function AppShell({
   activeCompanyId,
   locale,
   permissions,
+  demo = false,
 }: {
   children: React.ReactNode;
   email: string | null;
@@ -35,13 +36,14 @@ export function AppShell({
   activeCompanyId: string | null;
   locale: Locale;
   permissions: string[];
+  demo?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const groups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)),
+    items: group.items.filter((item) => demo || !item.permission || permissions.includes(item.permission)),
   })).filter((group) => group.items.length > 0);
 
   const nav = (
@@ -147,6 +149,11 @@ export function AppShell({
           </form>
         </header>
 
+        {demo ? (
+          <p className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
+            Demo session. Data on these screens is synthetic and read-only. It is not stored in Supabase.
+          </p>
+        ) : null}
         <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
       </div>
     </div>

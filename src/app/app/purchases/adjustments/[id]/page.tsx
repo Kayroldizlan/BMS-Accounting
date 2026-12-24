@@ -6,14 +6,14 @@ import { Denied } from "@/components/workspace/denied";
 import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney } from "@/lib/workspace/format";
 
 export default async function AdjustmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { session, company } = await requireWorkspace();
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: note } = await supabase
     .from("supplier_adjustments")
     .select("id, adjustment_number, adjustment_date, adjustment_type, status, total, outstanding_amount, supplier_id, bill_id, currency")

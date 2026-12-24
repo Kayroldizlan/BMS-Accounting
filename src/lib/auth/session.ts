@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { readPublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { Permission, Role } from "@/lib/auth/permissions";
+import { demoSessionContext, hasDemoCookie } from "@/lib/demo/auth";
 
 export const COMPANY_COOKIE = "erp_company_id";
 
@@ -20,6 +21,7 @@ export type SessionContext = {
     role: Role;
     permissions: Permission[];
   } | null;
+  demo?: boolean;
 };
 
 export async function getSessionContext(): Promise<SessionContext | null> {
@@ -29,7 +31,9 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
-  if (!userId || typeof userId !== "string") return null;
+  if (!userId || typeof userId !== "string") {
+    return (await hasDemoCookie()) ? demoSessionContext() : null;
+  }
 
   const emailClaim = data?.claims?.email;
   const email = typeof emailClaim === "string" ? emailClaim : null;

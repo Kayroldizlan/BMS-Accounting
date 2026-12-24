@@ -24,8 +24,10 @@ import {
 import { todayIso } from "@/lib/workspace/format";
 import { amountLines, formValues, optional, quantityPriceLines, required, runAction } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
+import { rejectDemoWrite } from "@/lib/demo/request";
 
 export async function createSupplierAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/suppliers", async (companyId) => {
     await createSupplier({
       companyId,
@@ -41,6 +43,7 @@ export async function createSupplierAction(_state: ActionState, formData: FormDa
 }
 
 export async function createRequisitionAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/requisitions", async (companyId) => {
     await createPurchaseRequisition({
       companyId,
@@ -56,16 +59,19 @@ export async function createRequisitionAction(_state: ActionState, formData: For
 }
 
 export async function submitRequisitionAction(formData: FormData) {
+  await rejectDemoWrite();
   await submitPurchaseRequisition(required(formData, "id"));
   revalidatePath("/app/purchases/requisitions");
 }
 
 export async function approveRequisitionAction(formData: FormData) {
+  await rejectDemoWrite();
   await approvePurchaseRequisition(required(formData, "id"), true);
   revalidatePath("/app/purchases/requisitions");
 }
 
 export async function convertRequisitionAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/requisitions", async () => {
     await convertPurchaseRequisition(required(formData, "id"), {
       supplierId: required(formData, "supplierId"),
@@ -96,6 +102,7 @@ export async function convertRequisitionAction(_state: ActionState, formData: Fo
 }
 
 export async function createPurchaseOrderAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/orders", async (companyId) => {
     await createPurchaseOrder({
       companyId,
@@ -109,16 +116,19 @@ export async function createPurchaseOrderAction(_state: ActionState, formData: F
 }
 
 export async function submitPurchaseOrderAction(formData: FormData) {
+  await rejectDemoWrite();
   await submitPurchaseOrder(required(formData, "id"));
   revalidatePath("/app/purchases/orders");
 }
 
 export async function approvePurchaseOrderAction(formData: FormData) {
+  await rejectDemoWrite();
   await approvePurchaseOrder(required(formData, "id"));
   revalidatePath("/app/purchases/orders");
 }
 
 export async function cancelPurchaseOrderAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/orders", async () => {
     const { cancelPurchaseOrder } = await import("@/lib/ap/service");
     await cancelPurchaseOrder(required(formData, "id"), required(formData, "reason"));
@@ -126,6 +136,7 @@ export async function cancelPurchaseOrderAction(_state: ActionState, formData: F
 }
 
 export async function createGoodsReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/receipts", async () => {
     await createGoodsReceipt({
       purchaseOrderId: required(formData, "purchaseOrderId"),
@@ -150,11 +161,13 @@ export async function createGoodsReceiptAction(_state: ActionState, formData: Fo
 }
 
 export async function postGoodsReceiptAction(formData: FormData) {
+  await rejectDemoWrite();
   await postGoodsReceipt(required(formData, "id"));
   revalidatePath("/app/purchases/receipts");
 }
 
 export async function createBillAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/bills", async (companyId) => {
     const date = optional(formData, "invoiceDate") ?? todayIso();
     await createSupplierBill({
@@ -176,11 +189,13 @@ export async function createBillAction(_state: ActionState, formData: FormData) 
 }
 
 export async function postBillAction(formData: FormData) {
+  await rejectDemoWrite();
   await postSupplierBill(required(formData, "id"));
   revalidatePath("/app/purchases/bills");
 }
 
 export async function createAdjustmentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/adjustments", async (companyId) => {
     await createSupplierAdjustment({
       companyId,
@@ -201,11 +216,13 @@ export async function createAdjustmentAction(_state: ActionState, formData: Form
 }
 
 export async function postAdjustmentAction(formData: FormData) {
+  await rejectDemoWrite();
   await postSupplierAdjustment(required(formData, "id"));
   revalidatePath("/app/purchases/adjustments");
 }
 
 export async function createPaymentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/payments", async (companyId) => {
     await createSupplierPayment({
       companyId,
@@ -220,11 +237,13 @@ export async function createPaymentAction(_state: ActionState, formData: FormDat
 }
 
 export async function postPaymentAction(formData: FormData) {
+  await rejectDemoWrite();
   await postSupplierPayment(required(formData, "id"));
   revalidatePath("/app/purchases/payments");
 }
 
 export async function reverseBillAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/bills", async () => {
     const { reverseSupplierBill } = await import("@/lib/ap/service");
     await reverseSupplierBill(required(formData, "id"), required(formData, "reason"));
@@ -232,6 +251,7 @@ export async function reverseBillAction(_state: ActionState, formData: FormData)
 }
 
 export async function reversePaymentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/payments", async () => {
     const { reverseSupplierPayment } = await import("@/lib/ap/service");
     await reverseSupplierPayment(required(formData, "id"), required(formData, "reason"));
@@ -239,6 +259,7 @@ export async function reversePaymentAction(_state: ActionState, formData: FormDa
 }
 
 export async function reverseGoodsReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/receipts", async () => {
     const { reverseGoodsReceipt } = await import("@/lib/ap/service");
     await reverseGoodsReceipt(required(formData, "id"), required(formData, "reason"));
@@ -246,6 +267,7 @@ export async function reverseGoodsReceiptAction(_state: ActionState, formData: F
 }
 
 export async function reverseAdjustmentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/adjustments", async () => {
     const { reverseSupplierAdjustment } = await import("@/lib/ap/service");
     await reverseSupplierAdjustment(required(formData, "id"), required(formData, "reason"));
@@ -253,6 +275,7 @@ export async function reverseAdjustmentAction(_state: ActionState, formData: For
 }
 
 export async function allocateSupplierCreditAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/adjustments", async () => {
     const { allocateSupplierCredit } = await import("@/lib/ap/service");
     await allocateSupplierCredit(required(formData, "id"), {
@@ -264,6 +287,7 @@ export async function allocateSupplierCreditAction(_state: ActionState, formData
 }
 
 export async function allocatePaymentAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
   return runAction("/app/purchases/payments", async () => {
     await allocateSupplierPayment(required(formData, "paymentId"), {
       billId: required(formData, "billId"),

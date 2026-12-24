@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { COMPANY_COOKIE, contextHasPermission, getSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { rejectDemoWrite } from "@/lib/demo/request";
 
 const companySchema = z.object({
   legalName: z.string().trim().min(2).max(200),
@@ -21,6 +22,7 @@ export async function createCompanyAction(
   _previous: TenancyFormState,
   formData: FormData,
 ): Promise<TenancyFormState> {
+  await rejectDemoWrite();
   const parsed = companySchema.safeParse({
     legalName: formData.get("legalName"),
     registrationNo: formData.get("registrationNo") ?? "",
@@ -57,6 +59,7 @@ export async function createBranchAction(
   _previous: TenancyFormState,
   formData: FormData,
 ): Promise<TenancyFormState> {
+  await rejectDemoWrite();
   const context = await getSessionContext();
   if (!context?.activeCompany || !contextHasPermission(context, "branch.manage")) {
     return { error: "You do not have permission to manage branches." };

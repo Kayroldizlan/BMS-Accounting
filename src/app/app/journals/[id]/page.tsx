@@ -7,14 +7,14 @@ import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 
 export default async function JournalDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { session, company } = await requireWorkspace();
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: journal } = await supabase
     .from("journal_entries")
     .select("id, journal_number, journal_date, description, status, source_type")

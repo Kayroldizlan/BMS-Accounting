@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/workspace/empty-state";
 import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { t } from "@/lib/i18n/messages";
 import { requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
@@ -13,7 +13,7 @@ import { companySelect } from "@/lib/workspace/query";
 
 export default async function ReconciliationPage() {
   const { company, locale } = await requireWorkspace();
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const [lines, accounts] = await Promise.all([
     companySelect<{ id: string; statement_date: string; description: string; amount: string; matched_journal_line_id: string | null }>(
       "bank_statement_lines",

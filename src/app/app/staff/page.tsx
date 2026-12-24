@@ -3,12 +3,12 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { NAV_GROUPS } from "@/lib/nav";
 import { t } from "@/lib/i18n/messages";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 import { requireWorkspace } from "@/lib/workspace/access";
 
 export default async function StaffPage() {
   const { company, locale } = await requireWorkspace();
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: members } = await supabase
     .from("memberships")
     .select("id, role_code, status, profiles(full_name)")

@@ -8,13 +8,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getSessionContext } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export default async function CompanySettingsPage() {
   const session = await getSessionContext();
   if (!session?.activeCompany) redirect("/app/onboarding");
 
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: company } = await supabase
     .from("companies")
     .select("legal_name, registration_no, tin, base_currency, fiscal_year_start_month, timezone")

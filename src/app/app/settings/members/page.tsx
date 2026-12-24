@@ -16,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { contextHasPermission, getSessionContext } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { createReadClient } from "@/lib/supabase/read";
 
 export default async function MembersPage() {
   const session = await getSessionContext();
@@ -25,7 +25,7 @@ export default async function MembersPage() {
     return <p>You do not have permission to view members.</p>;
   }
 
-  const supabase = await createClient();
+  const supabase = await createReadClient();
   const { data: members } = await supabase
     .from("memberships")
     .select("id, role_code, status, profiles(full_name)")
