@@ -32,6 +32,10 @@ Apply these only after Phase 0 approval, and never against production without a 
 
 Migration `202612230014` is forward-only. A rollback would restore the previous function definitions in a later migration. Reversed fulfilments and their idempotency keys are retained.
 
+Functions that call `digest` in `202612230013`, `202612230014`, `202612230016`, and `202612230019` set `search_path` to `public, extensions, pg_temp`. `public` stays first so the call still resolves when `pgcrypto` is installed in `public`. `extensions` follows so the same unqualified `digest` call resolves when hosted Supabase installs `pgcrypto` there. These migrations do not call `extensions.digest` directly.
+
+On hosted project `biyzbxehjahrgitpchtx`, `supabase_migrations.schema_migrations` records the names of `202612230001` through `202612230012`, but the stored versions are apply timestamps rather than those filename prefixes. The CLI matches migration history by version. Until that history is reconciled, `supabase db push` can treat the local files as unapplied. This note does not change the remote ledger.
+
 ## Planned, not created
 
 | Version | Purpose |

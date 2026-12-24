@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.fulfil_sales_order_result(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_order public.sales_orders%ROWTYPE;
