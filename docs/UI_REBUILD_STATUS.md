@@ -43,7 +43,7 @@ Date: 2026-12-24.
 
 ## Next
 
-- Confirm CI typecheck after the `companySelect` cast
+- Confirm CI after the chart-of-accounts lint fix. Commit `63bd617c` passed typecheck and failed lint on `react/no-children-prop` in `src/app/app/settings/accounts/page.tsx`.
 - Apply pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
 - Retest multi-line documents and reversals against the migrated BMS-Accounting database
 

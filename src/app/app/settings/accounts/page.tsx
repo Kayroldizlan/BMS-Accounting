@@ -25,7 +25,9 @@ export default async function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "accounts")} description="Carta akaun syarikat aktif. Akaun lalai boleh disediakan sekali." />
-      <ActionForm action={ensureChartAction} submitLabel={t(locale, "setupChart")} children={<p className="text-sm text-muted-foreground">Cipta carta lalai Malaysia jika belum ada, kemudian petakan AR/AP.</p>} />
+      <ActionForm action={ensureChartAction} submitLabel={t(locale, "setupChart")}>
+        <p className="text-sm text-muted-foreground">Cipta carta lalai Malaysia jika belum ada, kemudian petakan AR/AP.</p>
+      </ActionForm>
       <ActionForm action={createAccountAction} submitLabel={t(locale, "create")}>
         <Field label="Kod" name="code" required />
         <Field label="Nama" name="name" required />
