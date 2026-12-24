@@ -1,4 +1,4 @@
-import { createGoodsReceiptAction, postGoodsReceiptAction } from "@/app/actions/ap";
+import { createGoodsReceiptAction, postGoodsReceiptAction, reverseGoodsReceiptAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { Field, SelectField } from "@/components/workspace/field";
@@ -34,10 +34,19 @@ export default async function GoodsReceiptsPage() {
       <PageHeader title={t(locale, "goodsReceipts")} description="Pos GRN mengemas kini kuantiti diterima. Tiada jurnal GRNI dalam fasa ini." />
       <ActionForm action={createGoodsReceiptAction} submitLabel={t(locale, "create")}>
         <SelectField label="Pesanan belian" name="purchaseOrderId" options={orders.map((row) => ({ value: row.id, label: row.po_number ?? row.id }))} required />
-        <SelectField label="Baris pesanan" name="purchaseOrderLineId" options={(lines ?? []).map((line) => ({ value: line.id, label: line.description }))} required />
         <Field label="Tarikh" name="receiptDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
         <Field label="Rujukan DO" name="deliveryOrderReference" />
+        {(lines ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">Tiada baris pesanan belian. Cipta pesanan dahulu.</p>
+        ) : (
+          (lines ?? []).map((line) => (
+            <div key={line.id} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_8rem]">
+              <input type="hidden" name="purchaseOrderLineId" value={line.id} />
+              <p className="text-sm">{line.description}</p>
+              <input name="quantity" inputMode="decimal" defaultValue="0" className="h-8 rounded-lg border bg-background px-2 text-sm" aria-label={`Kuantiti ${line.description}`} />
+            </div>
+          ))
+        )}
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
@@ -48,7 +57,12 @@ export default async function GoodsReceiptsPage() {
             row.grn_number ?? "Draf",
             row.receipt_date,
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postGoodsReceiptAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postGoodsReceiptAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseGoodsReceiptAction} submitLabel="Songsang">
+                <input type="hidden" name="id" value={row.id} />
+                <Field label="Sebab" name="reason" required />
+              </ActionForm>
+            ) : "—",
           ])}
         />
       )}

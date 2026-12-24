@@ -1,4 +1,4 @@
-import { allocatePaymentAction, createPaymentAction, postPaymentAction } from "@/app/actions/ap";
+import { allocatePaymentAction, createPaymentAction, postPaymentAction, reversePaymentAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { Field, SelectField } from "@/components/workspace/field";
@@ -50,7 +50,12 @@ export default async function PaymentsPage() {
             displayMoney(row.amount),
             displayMoney(row.unallocated_amount),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postPaymentAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postPaymentAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
+              <ActionForm key={`${row.id}-r`} action={reversePaymentAction} submitLabel="Songsang">
+                <input type="hidden" name="id" value={row.id} />
+                <Field label="Sebab" name="reason" required />
+              </ActionForm>
+            ) : "—",
           ])}
         />
       )}

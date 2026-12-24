@@ -22,7 +22,7 @@ import {
   submitPurchaseRequisition,
 } from "@/lib/ap/service";
 import { todayIso } from "@/lib/workspace/format";
-import { optional, required, runAction } from "@/app/actions/helpers";
+import { amountLines, formValues, optional, quantityPriceLines, required, runAction } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
 
 export async function createSupplierAction(_state: ActionState, formData: FormData) {
@@ -45,12 +45,12 @@ export async function createRequisitionAction(_state: ActionState, formData: For
     await createPurchaseRequisition({
       companyId,
       requestedDate: optional(formData, "requestedDate") ?? todayIso(),
-      description: optional(formData, "description") ?? null,
-      lines: [{
-        description: required(formData, "description"),
-        quantity: required(formData, "quantity"),
-        estimatedUnitPrice: required(formData, "unitPrice"),
-      }],
+      description: optional(formData, "requestDescription") ?? null,
+      lines: quantityPriceLines(formData).map((line) => ({
+        description: line.description,
+        quantity: line.quantity,
+        estimatedUnitPrice: line.unitPrice,
+      })),
     });
   });
 }
@@ -91,12 +91,7 @@ export async function createPurchaseOrderAction(_state: ActionState, formData: F
       orderDate: optional(formData, "orderDate") ?? todayIso(),
       currency: "MYR",
       exchangeRate: "1",
-      lines: [{
-        description: required(formData, "description"),
-        quantity: required(formData, "quantity"),
-        unitPrice: required(formData, "unitPrice"),
-        discountAmount: "0",
-      }],
+      lines: quantityPriceLines(formData),
     });
   });
 }
@@ -117,12 +112,20 @@ export async function createGoodsReceiptAction(_state: ActionState, formData: Fo
       purchaseOrderId: required(formData, "purchaseOrderId"),
       receiptDate: optional(formData, "receiptDate") ?? todayIso(),
       deliveryOrderReference: optional(formData, "deliveryOrderReference") ?? null,
-      lines: [{
-        purchaseOrderLineId: required(formData, "purchaseOrderLineId"),
-        receivedQuantity: required(formData, "quantity"),
-        acceptedQuantity: required(formData, "quantity"),
-        rejectedQuantity: "0",
-      }],
+      lines: (() => {
+        const lines = formValues(formData, "purchaseOrderLineId").flatMap((purchaseOrderLineId, index) => {
+          const quantity = formValues(formData, "quantity")[index] ?? "";
+          if (!purchaseOrderLineId || !quantity || quantity === "0") return [];
+          return [{
+            purchaseOrderLineId,
+            receivedQuantity: quantity,
+            acceptedQuantity: quantity,
+            rejectedQuantity: "0",
+          }];
+        });
+        if (lines.length === 0) throw new Error("Sekurang-kurangnya satu baris penerimaan diperlukan.");
+        return lines;
+      })(),
     });
   });
 }
@@ -145,13 +148,10 @@ export async function createBillAction(_state: ActionState, formData: FormData) 
       currency: "MYR",
       exchangeRate: "1",
       priceMode: "exclusive",
-      lines: [{
-        description: required(formData, "description"),
-        quantity: required(formData, "quantity"),
-        unitPrice: required(formData, "unitPrice"),
-        discountAmount: "0",
-        expenseAccountId: required(formData, "expenseAccountId"),
-      }],
+      lines: quantityPriceLines(formData).map((line, index) => ({
+        ...line,
+        expenseAccountId: formValues(formData, "expenseAccountId")[index] || required(formData, "expenseAccountId"),
+      })),
     });
   });
 }
@@ -172,11 +172,11 @@ export async function createAdjustmentAction(_state: ActionState, formData: Form
       currency: "MYR",
       exchangeRate: "1",
       priceMode: "exclusive",
-      lines: [{
-        description: required(formData, "description"),
-        amount: required(formData, "amount"),
-        expenseAccountId: required(formData, "expenseAccountId"),
-      }],
+      lines: amountLines(formData).map((line, index) => ({
+        description: line.description,
+        amount: line.amount,
+        expenseAccountId: formValues(formData, "expenseAccountId")[index] || required(formData, "expenseAccountId"),
+      })),
     });
   });
 }
@@ -203,6 +203,34 @@ export async function createPaymentAction(_state: ActionState, formData: FormDat
 export async function postPaymentAction(formData: FormData) {
   await postSupplierPayment(required(formData, "id"));
   revalidatePath("/app/purchases/payments");
+}
+
+export async function reverseBillAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/bills", async () => {
+    const { reverseSupplierBill } = await import("@/lib/ap/service");
+    await reverseSupplierBill(required(formData, "id"), required(formData, "reason"));
+  });
+}
+
+export async function reversePaymentAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/payments", async () => {
+    const { reverseSupplierPayment } = await import("@/lib/ap/service");
+    await reverseSupplierPayment(required(formData, "id"), required(formData, "reason"));
+  });
+}
+
+export async function reverseGoodsReceiptAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/receipts", async () => {
+    const { reverseGoodsReceipt } = await import("@/lib/ap/service");
+    await reverseGoodsReceipt(required(formData, "id"), required(formData, "reason"));
+  });
+}
+
+export async function reverseAdjustmentAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/adjustments", async () => {
+    const { reverseSupplierAdjustment } = await import("@/lib/ap/service");
+    await reverseSupplierAdjustment(required(formData, "id"), required(formData, "reason"));
+  });
 }
 
 export async function allocatePaymentAction(_state: ActionState, formData: FormData) {

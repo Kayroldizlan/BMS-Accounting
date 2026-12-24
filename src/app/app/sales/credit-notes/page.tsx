@@ -1,6 +1,7 @@
 import { createCreditNoteAction, postCreditNoteAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -39,8 +40,7 @@ export default async function CreditNotesPage() {
           required
         />
         <Field label="Tarikh" name="noteDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Amaun" name="amount" required />
+        <DocumentLinesEditor mode="amount" />
       </ActionForm>
       {notes.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />

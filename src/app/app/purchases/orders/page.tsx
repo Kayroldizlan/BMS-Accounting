@@ -1,6 +1,7 @@
 import { approvePurchaseOrderAction, createPurchaseOrderAction, submitPurchaseOrderAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -30,9 +31,7 @@ export default async function PurchaseOrdersPage() {
       <ActionForm action={createPurchaseOrderAction} submitLabel={t(locale, "create")}>
         <SelectField label="Pembekal" name="supplierId" options={suppliers} required />
         <Field label="Tarikh" name="orderDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
-        <Field label="Harga unit" name="unitPrice" required />
+        <DocumentLinesEditor mode="quantityPrice" />
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />

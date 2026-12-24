@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { postInvoiceAction } from "@/app/actions/ar";
+import { cancelInvoiceAction, postInvoiceAction } from "@/app/actions/ar";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -45,7 +45,12 @@ export default async function InvoicesPage() {
             displayMoney(row.total),
             displayMoney(row.outstanding_amount),
             <StatusBadge key={`${row.id}-s`} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postInvoiceAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" || row.status === "approved" ? (
+              <div key={`${row.id}-a`} className="flex gap-2">
+                {row.status === "draft" ? <InlineAction action={postInvoiceAction} id={row.id} label="Pos" /> : null}
+                <InlineAction action={cancelInvoiceAction} id={row.id} label="Batal" />
+              </div>
+            ) : "Nota kredit",
           ])}
         />
       )}

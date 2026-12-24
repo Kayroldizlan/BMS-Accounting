@@ -1,6 +1,7 @@
 import { approveRequisitionAction, createRequisitionAction, submitRequisitionAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field } from "@/components/workspace/field";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -25,9 +26,8 @@ export default async function RequisitionsPage() {
       <PageHeader title={t(locale, "requisitions")} description="Permintaan belian tidak mengepos jurnal." />
       <ActionForm action={createRequisitionAction} submitLabel={t(locale, "create")}>
         <Field label="Tarikh" name="requestedDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
-        <Field label="Anggaran harga" name="unitPrice" required />
+        <Field label="Keterangan permintaan" name="requestDescription" />
+        <DocumentLinesEditor mode="requisition" />
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />

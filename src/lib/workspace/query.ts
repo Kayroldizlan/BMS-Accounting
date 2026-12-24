@@ -13,7 +13,7 @@ export async function companySelect<T extends Record<string, unknown>>(
   }
   const { data, error } = await query;
   if (error) return [];
-  return (data ?? []) as T[];
+  return (data ?? []) as unknown as T[];
 }
 
 export async function companyCount(table: string, companyId: string): Promise<number> {

@@ -1,6 +1,7 @@
-import { createOrderAction } from "@/app/actions/ar";
+import { createOrderAction, reverseFulfilmentAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
@@ -10,6 +11,7 @@ import { requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function SalesOrdersPage() {
   const { company, locale } = await requireWorkspace();
@@ -22,6 +24,12 @@ export default async function SalesOrdersPage() {
     ),
     customerOptions(company.id),
   ]);
+  const supabase = await createClient();
+  const { data: fulfilments } = await supabase
+    .from("sales_order_fulfilments")
+    .select("id, order_id, fulfilment_number, fulfilment_date, status")
+    .eq("company_id", company.id)
+    .order("fulfilment_date", { ascending: false });
 
   return (
     <div className="space-y-6">
@@ -29,9 +37,7 @@ export default async function SalesOrdersPage() {
       <ActionForm action={createOrderAction} submitLabel={t(locale, "create")}>
         <SelectField label="Pelanggan" name="customerId" options={customers} required />
         <Field label="Tarikh" name="orderDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
-        <Field label="Harga unit" name="unitPrice" required />
+        <DocumentLinesEditor mode="quantityPrice" />
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
@@ -41,6 +47,13 @@ export default async function SalesOrdersPage() {
           rows={rows.map((row) => [row.order_number ?? "Draf", row.order_date, <StatusBadge key={row.id} status={row.status} />])}
         />
       )}
+      {(fulfilments ?? []).filter((row) => row.status === "posted").map((row) => (
+        <ActionForm key={row.id} action={reverseFulfilmentAction} submitLabel={`Songsang ${row.fulfilment_number}`}>
+          <input type="hidden" name="id" value={row.id} />
+          <input type="hidden" name="orderId" value={row.order_id} />
+          <Field label="Sebab songsangan" name="reason" required />
+        </ActionForm>
+      ))}
     </div>
   );
 }

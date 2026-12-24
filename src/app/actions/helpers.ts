@@ -28,3 +28,42 @@ export function optional(formData: FormData, key: string): string | undefined {
   const value = String(formData.get(key) ?? "").trim();
   return value || undefined;
 }
+
+export function formValues(formData: FormData, key: string): string[] {
+  return formData.getAll(key).map((value) => String(value).trim());
+}
+
+export function quantityPriceLines(formData: FormData) {
+  const descriptions = formValues(formData, "description");
+  const quantities = formValues(formData, "quantity");
+  const unitPrices = formValues(formData, "unitPrice");
+  const lines = descriptions
+    .map((description, index) => ({
+      description,
+      quantity: quantities[index] ?? "",
+      unitPrice: unitPrices[index] ?? "",
+      discountAmount: "0",
+    }))
+    .filter((line) => line.description || line.quantity || line.unitPrice);
+  if (lines.length === 0 || lines.some((line) => !line.description || !line.quantity || !line.unitPrice)) {
+    throw new Error("Setiap baris memerlukan keterangan, kuantiti dan harga.");
+  }
+  return lines;
+}
+
+export function amountLines(formData: FormData) {
+  const descriptions = formValues(formData, "description");
+  const amounts = formValues(formData, "amount");
+  const lines = descriptions
+    .map((description, index) => ({
+      description,
+      quantity: "1",
+      amount: amounts[index] ?? "",
+      taxAmount: "0",
+    }))
+    .filter((line) => line.description || line.amount);
+  if (lines.length === 0 || lines.some((line) => !line.description || !line.amount)) {
+    throw new Error("Setiap baris memerlukan keterangan dan amaun.");
+  }
+  return lines;
+}

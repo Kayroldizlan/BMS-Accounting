@@ -14,6 +14,8 @@ Date: 2026-12-24.
 - Manual journal screens: draft with at least two lines, client balance check, post, cancel draft, and reversal of a posted manual journal
 - Opening balance form that posts through `post_opening_balances`
 - Fiscal period lock, unlock, close, and reopen actions on the financial-year screen
+- Multi-line entry for quotations, sales orders, sales invoices, credit notes, debit notes, purchase requisitions, purchase orders, supplier bills, supplier adjustments, and goods receipts
+- Document correction UI on existing functions: cancel a draft or approved sales invoice, reverse a posted fulfilment, reverse a posted supplier bill, payment, goods receipt, and supplier adjustment
 
 ## Assumptions
 
@@ -23,13 +25,15 @@ Date: 2026-12-24.
 - Goods receipt notes still update purchase-order quantities only.
 - Menu visibility follows role permissions already stored in the database.
 - Financial year remains 1 April to 31 March.
-- Manual journal reversal is offered only for posted journals whose source is `manual`. Source documents keep their own reversal functions.
+- Manual journal reversal is offered only for posted journals whose source is `manual`.
+- A posted sales invoice cannot be cancelled. The existing rule requires a credit note. Customer receipts have no reverse function in the current service, so the receipt screen does not offer reversal.
 
 ## Waiting on the database
 
-- Hosted project `biyzbxehjahrgitpchtx` has migrations `202612230001` through `202612230012` only. Journal, opening-balance, and period actions need those tables and functions, which start at migration `202612230004`. They have not been retested against that hosted project in this change.
-- Migrations `202612230013` through `202612230025` are not applied there. Operations screens that call those functions cannot complete until the migrations are applied.
-- This change did not run database tests. Journal posting, reversal, opening balances, and period close are wired to existing server functions only.
+- Hosted project `biyzbxehjahrgitpchtx` has migrations `202612230001` through `202612230012` only. Later document, reversal, and operations actions need migrations that are not applied there.
+- Migrations `202612230013` through `202612230025` are not applied on that project. Screens that call those functions cannot complete until the migrations are applied.
+- This change did not run database tests, typecheck, lint, or build. Multi-line create, cancel, and reversal are wired to existing server functions only.
+- Local `/app` routes still redirect to `/setup` while Supabase public keys are absent.
 
 ## Not active
 
@@ -39,9 +43,9 @@ Date: 2026-12-24.
 
 ## Next
 
-- Apply the pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
-- Add reversal and multi-line entry on sales and purchase documents
-- Retest posting screens against the migrated BMS-Accounting database
+- Confirm CI typecheck after the `companySelect` cast
+- Apply pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
+- Retest multi-line documents and reversals against the migrated BMS-Accounting database
 
 ## Migrations
 

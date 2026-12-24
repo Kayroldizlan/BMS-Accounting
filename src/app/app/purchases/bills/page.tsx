@@ -1,6 +1,7 @@
-import { createBillAction, postBillAction } from "@/app/actions/ap";
+import { createBillAction, postBillAction, reverseBillAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -32,10 +33,7 @@ export default async function BillsPage() {
         <SelectField label="Pembekal" name="supplierId" options={suppliers} required />
         <Field label="No. invois pembekal" name="supplierInvoiceNumber" required />
         <Field label="Tarikh" name="invoiceDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
-        <Field label="Harga unit" name="unitPrice" required />
-        <SelectField label="Akaun belanja" name="expenseAccountId" options={accounts} required />
+        <DocumentLinesEditor mode="quantityPrice" accounts={accounts} />
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
@@ -48,7 +46,12 @@ export default async function BillsPage() {
             row.supplier_invoice_date,
             displayMoney(row.total),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postBillAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postBillAction} id={row.id} label="Pos" /> : row.status === "posted" || row.status === "partially_paid" || row.status === "paid" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseBillAction} submitLabel="Songsang">
+                <input type="hidden" name="id" value={row.id} />
+                <Field label="Sebab" name="reason" required />
+              </ActionForm>
+            ) : "—",
           ])}
         />
       )}

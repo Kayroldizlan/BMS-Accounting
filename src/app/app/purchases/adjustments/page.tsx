@@ -1,6 +1,7 @@
-import { createAdjustmentAction, postAdjustmentAction } from "@/app/actions/ap";
+import { createAdjustmentAction, postAdjustmentAction, reverseAdjustmentAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { InlineAction } from "@/components/workspace/inline-action";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -32,9 +33,7 @@ export default async function AdjustmentsPage() {
         <SelectField label="Pembekal" name="supplierId" options={suppliers} required />
         <SelectField label="Jenis" name="adjustmentType" options={[{ value: "supplier_credit_note", label: "Nota kredit" }, { value: "supplier_debit_note", label: "Nota debit" }]} />
         <Field label="Tarikh" name="adjustmentDate" type="date" defaultValue={todayIso()} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Amaun" name="amount" required />
-        <SelectField label="Akaun belanja" name="expenseAccountId" options={accounts} required />
+        <DocumentLinesEditor mode="amount" accounts={accounts} />
       </ActionForm>
       {rows.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
@@ -47,7 +46,12 @@ export default async function AdjustmentsPage() {
             row.adjustment_date,
             displayMoney(row.total),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postAdjustmentAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postAdjustmentAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseAdjustmentAction} submitLabel="Songsang">
+                <input type="hidden" name="id" value={row.id} />
+                <Field label="Sebab" name="reason" required />
+              </ActionForm>
+            ) : "—",
           ])}
         />
       )}

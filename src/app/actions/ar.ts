@@ -19,17 +19,8 @@ import {
   postSalesInvoice,
 } from "@/lib/ar/service";
 import { addDays, todayIso } from "@/lib/workspace/format";
-import { optional, required, runAction } from "@/app/actions/helpers";
+import { amountLines, optional, quantityPriceLines, required, runAction } from "@/app/actions/helpers";
 import type { ActionState } from "@/components/workspace/action-form";
-
-function lineFrom(formData: FormData) {
-  return [{
-    description: required(formData, "description"),
-    quantity: required(formData, "quantity"),
-    unitPrice: required(formData, "unitPrice"),
-    discountAmount: "0",
-  }];
-}
 
 export async function createCustomerAction(_state: ActionState, formData: FormData) {
   return runAction("/app/customers", async (companyId) => {
@@ -59,7 +50,7 @@ export async function createQuotationAction(_state: ActionState, formData: FormD
       documentDiscount: "0",
       terms: "",
       internalNotes: "",
-      lines: lineFrom(formData),
+      lines: quantityPriceLines(formData),
     });
   });
 }
@@ -77,7 +68,7 @@ export async function createOrderAction(_state: ActionState, formData: FormData)
       companyId,
       customerId: required(formData, "customerId"),
       orderDate: optional(formData, "orderDate") ?? todayIso(),
-      lines: lineFrom(formData),
+      lines: quantityPriceLines(formData),
     });
   });
 }
@@ -94,7 +85,7 @@ export async function createInvoiceAction(_state: ActionState, formData: FormDat
       exchangeRate: "1",
       priceMode: "exclusive",
       documentDiscount: "0",
-      lines: lineFrom(formData),
+      lines: quantityPriceLines(formData),
     });
   });
 }
@@ -104,17 +95,29 @@ export async function postInvoiceAction(formData: FormData) {
   revalidatePath("/app/sales/invoices");
 }
 
+export async function cancelInvoiceAction(formData: FormData) {
+  const { cancelSalesInvoice } = await import("@/lib/ar/service");
+  await cancelSalesInvoice(required(formData, "id"));
+  revalidatePath("/app/sales/invoices");
+}
+
+export async function reverseFulfilmentAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/orders", async () => {
+    const { reverseSalesOrderFulfilment } = await import("@/lib/ar/service");
+    await reverseSalesOrderFulfilment(
+      required(formData, "orderId"),
+      required(formData, "id"),
+      required(formData, "reason"),
+    );
+  });
+}
+
 export async function createCreditNoteAction(_state: ActionState, formData: FormData) {
   return runAction("/app/sales/credit-notes", async () => {
     await createCreditNote({
       invoiceId: required(formData, "invoiceId"),
       noteDate: optional(formData, "noteDate") ?? todayIso(),
-      lines: [{
-        description: required(formData, "description"),
-        quantity: optional(formData, "quantity") ?? "1",
-        amount: required(formData, "amount"),
-        taxAmount: "0",
-      }],
+      lines: amountLines(formData),
     });
   });
 }
@@ -131,11 +134,11 @@ export async function createDebitNoteAction(_state: ActionState, formData: FormD
       customerId: required(formData, "customerId"),
       noteDate: optional(formData, "noteDate") ?? todayIso(),
       invoiceId: optional(formData, "invoiceId"),
-      lines: [{
-        description: required(formData, "description"),
-        amount: required(formData, "amount"),
-        taxAmount: "0",
-      }],
+      lines: amountLines(formData).map((line) => ({
+        description: line.description,
+        amount: line.amount,
+        taxAmount: line.taxAmount,
+      })),
     });
   });
 }

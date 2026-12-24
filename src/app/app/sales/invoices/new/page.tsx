@@ -1,5 +1,6 @@
 import { createInvoiceAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
+import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
 import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { t } from "@/lib/i18n/messages";
@@ -19,9 +20,7 @@ export default async function NewInvoicePage() {
         <SelectField label="Pelanggan" name="customerId" options={customers} required />
         <Field label="Tarikh invois" name="invoiceDate" type="date" defaultValue={today} required />
         <Field label="Tarikh akhir" name="dueDate" type="date" defaultValue={addDays(today, 30)} required />
-        <Field label="Keterangan" name="description" required />
-        <Field label="Kuantiti" name="quantity" defaultValue="1" required />
-        <Field label="Harga unit" name="unitPrice" required />
+        <DocumentLinesEditor mode="quantityPrice" />
       </ActionForm>
     </div>
   );
