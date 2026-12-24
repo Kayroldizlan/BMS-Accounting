@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { createOrderAction, reverseFulfilmentAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -44,7 +46,11 @@ export default async function SalesOrdersPage() {
       ) : (
         <RecordTable
           columns={["Nombor", "Tarikh", "Status"]}
-          rows={rows.map((row) => [row.order_number ?? "Draf", row.order_date, <StatusBadge key={row.id} status={row.status} />])}
+          rows={rows.map((row) => [
+            <Link key={row.id} href={`/app/sales/orders/${row.id}`} className="underline">{row.order_number}</Link>,
+            row.order_date,
+            <StatusBadge key={`${row.id}-status`} status={row.status} />,
+          ])}
         />
       )}
       {(fulfilments ?? []).filter((row) => row.status === "posted").map((row) => (

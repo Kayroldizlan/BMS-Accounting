@@ -60,6 +60,13 @@ export async function acceptQuotationAction(formData: FormData) {
   await acceptQuotation(id);
   if (formData.get("convert") === "1") await convertQuotation(id);
   revalidatePath("/app/sales/quotations");
+  revalidatePath("/app/sales/orders");
+}
+
+export async function convertQuotationAction(formData: FormData) {
+  await convertQuotation(required(formData, "id"));
+  revalidatePath("/app/sales/quotations");
+  revalidatePath("/app/sales/orders");
 }
 
 export async function createOrderAction(_state: ActionState, formData: FormData) {
@@ -99,6 +106,22 @@ export async function cancelInvoiceAction(formData: FormData) {
   const { cancelSalesInvoice } = await import("@/lib/ar/service");
   await cancelSalesInvoice(required(formData, "id"));
   revalidatePath("/app/sales/invoices");
+}
+
+export async function fulfilOrderAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/orders", async () => {
+    const { fulfilSalesOrder } = await import("@/lib/ar/service");
+    const { formValues } = await import("@/app/actions/helpers");
+    const lineIds = formValues(formData, "orderLineId");
+    const quantities = formValues(formData, "quantity");
+    const lines = lineIds.flatMap((orderLineId, index) => {
+      const quantity = quantities[index] ?? "";
+      if (!orderLineId || !quantity || quantity === "0") return [];
+      return [{ orderLineId, quantity }];
+    });
+    if (lines.length === 0) throw new Error("Sekurang-kurangnya satu kuantiti pemenuhan diperlukan.");
+    await fulfilSalesOrder(required(formData, "orderId"), optional(formData, "fulfilmentDate") ?? todayIso(), lines);
+  });
 }
 
 export async function reverseFulfilmentAction(_state: ActionState, formData: FormData) {

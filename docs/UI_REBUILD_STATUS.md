@@ -16,6 +16,9 @@ Date: 2026-12-24.
 - Fiscal period lock, unlock, close, and reopen actions on the financial-year screen
 - Multi-line entry for quotations, sales orders, sales invoices, credit notes, debit notes, purchase requisitions, purchase orders, supplier bills, supplier adjustments, and goods receipts
 - Document correction UI on existing functions: cancel a draft or approved sales invoice, reverse a posted fulfilment, reverse a posted supplier bill, payment, goods receipt, and supplier adjustment
+- Sales order fulfilment from the order detail screen, using `fulfil_sales_order_result`. Fulfilment updates quantities only and does not post a journal.
+- Accepted quotations can be converted to a sales order through `convertQuotation`
+- Purchase orders that have not been received or invoiced can be cancelled with a reason through `cancel_purchase_order`
 
 ## Assumptions
 
@@ -43,9 +46,10 @@ Date: 2026-12-24.
 
 ## Next
 
-- Confirm CI after the chart-of-accounts lint fix. Commit `63bd617c` passed typecheck and failed lint on `react/no-children-prop` in `src/app/app/settings/accounts/page.tsx`.
+- CI for commit `bd7c1f73` passed both `phase0` checks
 - Apply pending migrations to the BMS-Accounting project only after the `digest` search-path failure is resolved and approved
-- Retest multi-line documents and reversals against the migrated BMS-Accounting database
+- Retest order fulfilment, quotation conversion, purchase-order cancel, multi-line documents, and reversals against the migrated BMS-Accounting database
+- Requisition conversion and supplier credit allocation still have server functions but no complete screen
 
 ## Migrations
 

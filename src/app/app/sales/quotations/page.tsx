@@ -1,4 +1,4 @@
-import { acceptQuotationAction, createQuotationAction } from "@/app/actions/ar";
+import { acceptQuotationAction, convertQuotationAction, createQuotationAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
@@ -45,6 +45,8 @@ export default async function QuotationsPage() {
             <StatusBadge key={row.id} status={row.status} />,
             row.status === "draft" || row.status === "sent" ? (
               <InlineAction key={`${row.id}-a`} action={acceptQuotationAction} id={row.id} label="Terima" />
+            ) : row.status === "accepted" ? (
+              <InlineAction key={`${row.id}-c`} action={convertQuotationAction} id={row.id} label="Tukar kepada pesanan" />
             ) : "—",
           ])}
         />

@@ -1,4 +1,4 @@
-import { approvePurchaseOrderAction, createPurchaseOrderAction, submitPurchaseOrderAction } from "@/app/actions/ap";
+import { approvePurchaseOrderAction, cancelPurchaseOrderAction, createPurchaseOrderAction, submitPurchaseOrderAction } from "@/app/actions/ap";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { DocumentLinesEditor } from "@/components/workspace/document-lines-editor";
@@ -46,6 +46,12 @@ export default async function PurchaseOrdersPage() {
             <div key={`${row.id}-a`} className="flex gap-2">
               {row.status === "draft" ? <InlineAction action={submitPurchaseOrderAction} id={row.id} label="Hantar" /> : null}
               {row.status === "submitted" || row.status === "pending_approval" ? <InlineAction action={approvePurchaseOrderAction} id={row.id} label="Lulus" /> : null}
+              {["draft", "submitted", "pending_approval", "approved"].includes(row.status) ? (
+                <ActionForm action={cancelPurchaseOrderAction} submitLabel="Batal">
+                  <input type="hidden" name="id" value={row.id} />
+                  <Field label="Sebab" name="reason" required />
+                </ActionForm>
+              ) : null}
             </div>,
           ])}
         />

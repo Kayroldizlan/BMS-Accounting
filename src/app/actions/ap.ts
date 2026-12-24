@@ -106,6 +106,13 @@ export async function approvePurchaseOrderAction(formData: FormData) {
   revalidatePath("/app/purchases/orders");
 }
 
+export async function cancelPurchaseOrderAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/purchases/orders", async () => {
+    const { cancelPurchaseOrder } = await import("@/lib/ap/service");
+    await cancelPurchaseOrder(required(formData, "id"), required(formData, "reason"));
+  });
+}
+
 export async function createGoodsReceiptAction(_state: ActionState, formData: FormData) {
   return runAction("/app/purchases/receipts", async () => {
     await createGoodsReceipt({
