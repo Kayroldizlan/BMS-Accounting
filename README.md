@@ -2,7 +2,7 @@
 
 Standalone double-entry accounting for Malaysian businesses. This application is independent of BMS.
 
-The application covers the general ledger, receivables, payables, inventory, cash operations, fixed assets, equity, and financial reports. Live MyInvois submission is disabled.
+The application covers the general ledger, receivables, payables, inventory, cash operations, fixed assets, equity, and financial reports. MyInvois submission is implemented and stays disabled until credentials are configured.
 
 ## Stack
 
@@ -45,6 +45,8 @@ npm run build
 ```
 
 `npm run test:db` applies the migrations to a disposable local PostgreSQL database and checks isolation, accounting, roles, and statements. Use `TEST_DB_DOCKER=1 npm run test:db` on a machine without a local `postgres` user. It does not touch a hosted Supabase project.
+
+`npm run test:e2e` runs browser tests for every role against a disposable local Supabase stack. See `docs/ACCESS_AND_PERIOD_TESTING.md`.
 
 ## Migrations
 

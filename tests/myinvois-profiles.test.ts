@@ -50,8 +50,6 @@ describe("MyInvois client", () => {
   });
 
   it("records non-JSON failures and redacts secrets", async () => {
-    vi.stubEnv("MYINVOIS_SANDBOX_CLIENT_ID", "test-id");
-    vi.stubEnv("MYINVOIS_SANDBOX_CLIENT_SECRET", "test-secret");
     const exchanges: MyInvoisExchange[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       expect(init?.signal).toBeInstanceOf(AbortSignal);
@@ -59,9 +57,9 @@ describe("MyInvois client", () => {
         ? new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), { status: 200 })
         : new Response("gateway down", { status: 502 });
     }) as unknown as typeof fetch;
-    const client = new MyInvoisClient("sandbox", (exchange) => void exchanges.push(exchange), fetchImpl);
+    const client = new MyInvoisClient("sandbox", (exchange) => void exchanges.push(exchange), fetchImpl, { clientId: "test-id", clientSecret: "test-secret" });
     const result = await client.getDocument("abc");
-    expect(result).toEqual({ status: 502, body: { raw: "gateway down" } });
+    expect(result).toEqual({ status: 502, body: { raw: "gateway down" }, retryAfter: null });
     expect(exchanges).toHaveLength(2);
     expect(JSON.stringify(exchanges)).not.toContain("test-secret");
     expect(JSON.stringify(exchanges)).not.toContain('"tok"');

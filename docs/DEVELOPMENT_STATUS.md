@@ -23,11 +23,14 @@ Baseline verified on 2026-12-24. Local `develop` and `origin/develop` are `f95d6
 
 Branch `cursor/local-demo-auth-7ba1` adds report fixes, document corrections, and MyInvois profile entry. Migrations through `202612280029` are applied to hosted project `biyzbxehjahrgitpchtx`. The application is not deployed.
 
+The same branch adds MyInvois XML signing, queue processing, and actions, tested with mocks only, and browser role tests for all six roles. Migration `202612280030` is tested locally and awaits approval for the hosted project.
+
 ## Known limitations
 
 - Unrealised FX revaluation is not implemented.
 - AP reversal effective dates are not yet consistent with historical reports.
-- Live MyInvois, budgets, paid subscription, and external add-ons are not implemented.
+- MyInvois submission has not been verified against the LHDN sandbox.
+- Budgets, paid subscription, and external add-ons are not implemented.
 - No application deployment has been run.
 - See `docs/CORRECTION_GAPS.md` for correction limits.
 - See `docs/UI_REBUILD_STATUS.md` for screen coverage and assumptions.
@@ -39,3 +42,4 @@ Branch `cursor/local-demo-auth-7ba1` adds report fixes, document corrections, an
 - `npm run lint`
 - `npm run build`
 - `npm run test:db`
+- `npm run test:e2e`

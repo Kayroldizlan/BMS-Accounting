@@ -147,3 +147,16 @@ export const myinvoisStatusQuerySchema = z.object({
   sourceId: z.string().uuid(),
   environment: z.enum(["sandbox", "production"]).default("sandbox"),
 });
+
+export const myinvoisActionSchema = z.object({
+  submissionId: z.string().uuid(),
+  action: z.enum(["retry", "refresh", "cancel"]),
+  reason: z.string().trim().min(1).max(300).optional(),
+});
+
+export const myinvoisRejectSchema = z.object({
+  companyId: z.string().uuid(),
+  environment: z.enum(["sandbox", "production"]).default("sandbox"),
+  uuid: z.string().trim().regex(/^[A-Za-z0-9]{10,40}$/),
+  reason: z.string().trim().min(1).max(300),
+});

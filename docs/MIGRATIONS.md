@@ -33,14 +33,17 @@ Never apply migrations against production without a separate approval.
 | 202612280027 | `supabase/migrations/202612280027_fix_statement_journal_filter.sql` | Applied to `biyzbxehjahrgitpchtx` | `profit_and_loss` and `balance_sheet` count only posted and reversed journals in range |
 | 202612280028 | `supabase/migrations/202612280028_document_corrections.sql` | Applied to `biyzbxehjahrgitpchtx` | Cancellation and reversal for credit notes and operations documents, depreciation records, atomic posting, bank unmatching, and permission hardening |
 | 202612280029 | `supabase/migrations/202612280029_myinvois_profiles.sql` | Applied to `biyzbxehjahrgitpchtx` | Audited company and customer MyInvois profile updates and a default classification code |
+| 202612280030 | `supabase/migrations/202612280030_myinvois_processing.sql` | Local only, not applied | MyInvois queue processing, encrypted signing material, rejections, and worker-only result recording |
 
 All migrations from `202612230001` through `202612280029` have been applied to hosted project `biyzbxehjahrgitpchtx`. The report pages build P&L and the balance sheet from `general_ledger`, which counts posted and reversed journals. `202612280028` and `202612280029` changed no existing business rows.
+
+`202612280030` is pending approval. It adds columns, two tables, and functions, replaces `queue_myinvois_submission`, and revokes `record_myinvois_result` from signed-in users. It changes no existing rows.
 
 Migration `202612230014` is forward-only. A rollback would restore the previous function definitions in a later migration. Reversed fulfilments and their idempotency keys are retained.
 
 Functions that call `digest` in `202612230013`, `202612230014`, `202612230016`, and `202612230019` set `search_path` to `public, extensions, pg_temp`. `public` stays first so the call still resolves when `pgcrypto` is installed in `public`. `extensions` follows so the same unqualified `digest` call resolves when hosted Supabase installs `pgcrypto` there. These migrations do not call `extensions.digest` directly.
 
-On hosted project `biyzbxehjahrgitpchtx`, `supabase_migrations.schema_migrations` now matches every local filename prefix. Check with `supabase migration list --remote=biyzbxehjahrgitpchtx` and preview with `supabase db push --remote=biyzbxehjahrgitpchtx --skip-vault --dry-run`.
+On hosted project `biyzbxehjahrgitpchtx`, `supabase_migrations.schema_migrations` matches every local filename prefix through `202612280029`. Check with `supabase migration list --remote=biyzbxehjahrgitpchtx` and preview with `supabase db push --remote=biyzbxehjahrgitpchtx --skip-vault --dry-run`.
 
 ## Later phases
 
@@ -48,6 +51,6 @@ On hosted project `biyzbxehjahrgitpchtx`, `supabase_migrations.schema_migrations
 | --- | --- |
 | Phase 3 | `202612230015` to `202612230022` |
 | Phase 4 | Inventory and operations in `202612230023` to `202612230025`, corrections in `202612280028` |
-| Phase 5 | MyInvois signing, live submission, and later report views |
+| Phase 5 | MyInvois processing in `202612280030` and later report views |
 
 Phase 0 created `accounting_periods` and `document_sequences`. Phase 1 posting uses `fiscal_years` and `fiscal_periods`, and journal numbers come from `document_sequences`. `accounting_periods` is retained and is not used for posting. The application itself has not been deployed.

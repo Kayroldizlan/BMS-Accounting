@@ -10,10 +10,8 @@ const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().or(z.literal("")),
   APP_ENCRYPTION_KEY: z.string().optional().or(z.literal("")),
   MYINVOIS_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
-  MYINVOIS_SANDBOX_CLIENT_ID: z.string().optional().or(z.literal("")),
-  MYINVOIS_SANDBOX_CLIENT_SECRET: z.string().optional().or(z.literal("")),
-  MYINVOIS_PRODUCTION_CLIENT_ID: z.string().optional().or(z.literal("")),
-  MYINVOIS_PRODUCTION_CLIENT_SECRET: z.string().optional().or(z.literal("")),
+  MYINVOIS_LIVE_SUBMIT: z.enum(["true", "false"]).default("false"),
+  MYINVOIS_ALLOW_PRODUCTION: z.enum(["true", "false"]).default("false"),
   CRON_SECRET: z.string().optional().or(z.literal("")),
 });
 
@@ -48,10 +46,8 @@ export function readServerEnv(
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY ?? "",
     APP_ENCRYPTION_KEY: source.APP_ENCRYPTION_KEY ?? "",
     MYINVOIS_ENVIRONMENT: source.MYINVOIS_ENVIRONMENT || "sandbox",
-    MYINVOIS_SANDBOX_CLIENT_ID: source.MYINVOIS_SANDBOX_CLIENT_ID ?? "",
-    MYINVOIS_SANDBOX_CLIENT_SECRET: source.MYINVOIS_SANDBOX_CLIENT_SECRET ?? "",
-    MYINVOIS_PRODUCTION_CLIENT_ID: source.MYINVOIS_PRODUCTION_CLIENT_ID ?? "",
-    MYINVOIS_PRODUCTION_CLIENT_SECRET: source.MYINVOIS_PRODUCTION_CLIENT_SECRET ?? "",
+    MYINVOIS_LIVE_SUBMIT: source.MYINVOIS_LIVE_SUBMIT || "false",
+    MYINVOIS_ALLOW_PRODUCTION: source.MYINVOIS_ALLOW_PRODUCTION || "false",
     CRON_SECRET: source.CRON_SECRET ?? "",
   });
 }
@@ -62,6 +58,7 @@ const FORBIDDEN_PUBLIC_NAMES = [
   "NEXT_PUBLIC_MYINVOIS_CLIENT_SECRET",
   "NEXT_PUBLIC_MYINVOIS_SANDBOX_CLIENT_SECRET",
   "NEXT_PUBLIC_MYINVOIS_PRODUCTION_CLIENT_SECRET",
+  "NEXT_PUBLIC_MYINVOIS_PRIVATE_KEY",
   "NEXT_PUBLIC_APP_ENCRYPTION_KEY",
   "NEXT_PUBLIC_CRON_SECRET",
   "NEXT_PUBLIC_SUPABASE_DB_URL",

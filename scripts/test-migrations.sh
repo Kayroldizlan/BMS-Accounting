@@ -462,9 +462,12 @@ fi
 
 run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612280029_myinvois_profiles.sql"
 run_sql "${DB_NAME}" "${ROOT}/tests/sql/myinvois_profiles_assertions.sql"
+run_sql "${DB_NAME}" "${ROOT}/supabase/migrations/202612280030_myinvois_processing.sql"
+run_sql "${DB_NAME}" "${ROOT}/tests/sql/myinvois_processing_assertions.sql"
 
 echo "Phase 0, Phase 1, Phase 2, and Phase 3 migration tests passed."
 echo "Phase 3.1 migration tests passed."
 echo "Operations, statement, role, and closed-period tests passed."
 echo "Document correction tests passed."
 echo "MyInvois profile tests passed."
+echo "MyInvois processing tests passed."

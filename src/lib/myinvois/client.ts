@@ -1,6 +1,7 @@
 import "server-only";
 
-import { readServerEnv } from "@/lib/env";
+import { createHash } from "node:crypto";
+
 import {
   MYINVOIS_HOSTS,
   MYINVOIS_PATHS,
@@ -18,6 +19,19 @@ export type MyInvoisExchange = {
   responseHeaders: Record<string, string>;
   responseBody: unknown;
 };
+
+export type MyInvoisCredentials = { clientId: string; clientSecret: string };
+export type MyInvoisResponse = { status: number; body: unknown; retryAfter?: number | null };
+
+export class MyInvoisLoginError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly retryAfter: number | null,
+  ) {
+    super(`MyInvois login failed with status ${status}`);
+    this.name = "MyInvoisLoginError";
+  }
+}
 
 export type ExchangeSink = (exchange: MyInvoisExchange) => Promise<void> | void;
 
@@ -39,18 +53,22 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-function credentialsFor(environment: MyInvoisEnvironment) {
-  const env = readServerEnv();
-  if (environment === "production") {
-    return {
-      clientId: env.MYINVOIS_PRODUCTION_CLIENT_ID,
-      clientSecret: env.MYINVOIS_PRODUCTION_CLIENT_SECRET,
-    };
+function retryAfterOf(response: Response): number | null {
+  const raw = response.headers.get("retry-after");
+  if (!raw) return null;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds)) return Math.max(0, Math.ceil(seconds));
+  const at = Date.parse(raw);
+  return Number.isFinite(at) ? Math.max(0, Math.ceil((at - Date.now()) / 1000)) : null;
+}
+
+function loggedHeaders(response: Response): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const name of ["content-type", "retry-after", "correlationid"]) {
+    const value = response.headers.get(name);
+    if (value) kept[name] = value;
   }
-  return {
-    clientId: env.MYINVOIS_SANDBOX_CLIENT_ID,
-    clientSecret: env.MYINVOIS_SANDBOX_CLIENT_SECRET,
-  };
+  return kept;
 }
 
 function redactHeaders(headers: Record<string, string>): Record<string, string> {
@@ -63,7 +81,16 @@ function redactHeaders(headers: Record<string, string>): Record<string, string> 
 function redactBody(body: unknown): unknown {
   if (!body || typeof body !== "object") return body;
   const copy = { ...(body as Record<string, unknown>) };
+  if ("client_id" in copy) copy.client_id = "[redacted]";
   if ("client_secret" in copy) copy.client_secret = "[redacted]";
+  if (Array.isArray(copy.documents)) {
+    // The signed XML is stored once in myinvois_payloads.
+    copy.documents = copy.documents.map((document: Record<string, unknown>) => ({
+      format: document.format,
+      documentHash: document.documentHash,
+      codeNumber: document.codeNumber,
+    }));
+  }
   if ("access_token" in copy) copy.access_token = "[redacted]";
   return copy;
 }
@@ -73,12 +100,17 @@ async function record(
   exchange: MyInvoisExchange,
 ): Promise<void> {
   if (!sink) return;
-  await sink({
+  // A logging failure must not hide the outcome of a request that already reached LHDN.
+  try {
+    await sink({
     ...exchange,
     requestHeaders: redactHeaders(exchange.requestHeaders),
     requestBody: redactBody(exchange.requestBody),
     responseBody: redactBody(exchange.responseBody),
-  });
+    });
+  } catch {
+    console.error(`MyInvois exchange log failed for ${exchange.operation}`);
+  }
 }
 
 export class MyInvoisClient {
@@ -86,18 +118,22 @@ export class MyInvoisClient {
     private readonly environment: MyInvoisEnvironment,
     private readonly sink?: ExchangeSink,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly credentials?: MyInvoisCredentials,
   ) {}
+
+  private cacheKey: string | null = null;
 
   private hosts() {
     return MYINVOIS_HOSTS[this.environment];
   }
 
   async login(): Promise<string> {
-    const { clientId, clientSecret } = credentialsFor(this.environment);
+    const { clientId, clientSecret } = this.credentials ?? {};
     if (!clientId || !clientSecret) {
       throw new Error(`MyInvois ${this.environment} credentials are not configured`);
     }
-    const cacheKey = `${this.environment}:${clientId}`;
+    const cacheKey = `${this.environment}:${createHash("sha256").update(`${clientId}\0${clientSecret}`).digest("hex")}`;
+    this.cacheKey = cacheKey;
     const cached = tokenCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now() + 60_000) {
       return cached.accessToken;
@@ -111,7 +147,7 @@ export class MyInvoisClient {
       scope: "InvoicingAPI",
     });
 
-    const response = await this.fetchImpl(url, {
+    const response = await this.send("login", "POST", url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
@@ -134,12 +170,12 @@ export class MyInvoisClient {
         grant_type: "client_credentials",
       },
       responseStatus: response.status,
-      responseHeaders: Object.fromEntries(response.headers.entries()),
+      responseHeaders: loggedHeaders(response),
       responseBody: payload,
     });
 
     if (!response.ok || !payload.access_token) {
-      throw new Error(`MyInvois login failed with status ${response.status}`);
+      throw new MyInvoisLoginError(response.status, retryAfterOf(response));
     }
 
     const expiresIn = payload.expires_in ?? 3600;
@@ -150,12 +186,31 @@ export class MyInvoisClient {
     return payload.access_token;
   }
 
+  private async send(operation: string, method: string, url: string | URL, init: RequestInit): Promise<Response> {
+    try {
+      return await this.fetchImpl(url, { ...init, redirect: "error" });
+    } catch (error) {
+      await record(this.sink, {
+        environment: this.environment,
+        operation,
+        requestMethod: method,
+        requestUrl: url.toString(),
+        requestHeaders: {},
+        requestBody: null,
+        responseStatus: null,
+        responseHeaders: {},
+        responseBody: { networkError: error instanceof Error ? error.name : "Error" },
+      });
+      throw error;
+    }
+  }
+
   private async authorized(
     operation: string,
     method: string,
     path: string,
     init?: { query?: Record<string, string>; body?: unknown },
-  ): Promise<{ status: number; body: unknown }> {
+  ): Promise<MyInvoisResponse> {
     const token = await this.login();
     const url = new URL(`${this.hosts().apiBaseUrl}${path}`);
     if (init?.query) {
@@ -172,13 +227,13 @@ export class MyInvoisClient {
       headers["Content-Type"] = "application/json";
     }
 
-    const response = await this.fetchImpl(url, {
+    const response = await this.send(operation, method, url, {
       method,
       headers,
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (response.status === 401) tokenCache.clear();
+    if (response.status === 401 && this.cacheKey) tokenCache.delete(this.cacheKey);
     const parsed = await readBody(response);
 
     await record(this.sink, {
@@ -189,11 +244,11 @@ export class MyInvoisClient {
       requestHeaders: headers,
       requestBody: init?.body ?? init?.query ?? null,
       responseStatus: response.status,
-      responseHeaders: Object.fromEntries(response.headers.entries()),
+      responseHeaders: loggedHeaders(response),
       responseBody: parsed,
     });
 
-    return { status: response.status, body: parsed };
+    return { status: response.status, body: parsed, retryAfter: retryAfterOf(response) };
   }
 
   validateTin(tin: string, idType: string, idValue: string) {
@@ -243,6 +298,10 @@ export class MyInvoisClient {
       "GET",
       MYINVOIS_PATHS.getDocumentDetails(uuid),
     );
+  }
+
+  searchDocuments(query: Record<string, string>) {
+    return this.authorized("search_documents", "GET", MYINVOIS_PATHS.searchDocuments, { query });
   }
 
   cancelDocument(uuid: string, reason: string) {

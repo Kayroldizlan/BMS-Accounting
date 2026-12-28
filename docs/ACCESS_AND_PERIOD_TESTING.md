@@ -20,7 +20,7 @@ TEST_DB_DOCKER=1 npm run test:db
 - The owner membership is unchanged at the end.
 - After a period is closed, manual journal, expense, and stock posting are rejected and leave no partial changes. Posting succeeds again after reopening.
 
-`tests/sql/document_corrections_assertions.sql` checks cancellation and reversal for every correctable document, role denial, locked periods, immutability, audit events, and function grants. `tests/sql/myinvois_profiles_assertions.sql` checks the MyInvois profile updates.
+`tests/sql/document_corrections_assertions.sql` checks cancellation and reversal for every correctable document, role denial, locked periods, immutability, audit events, and function grants. `tests/sql/myinvois_profiles_assertions.sql` checks the MyInvois profile updates. `tests/sql/myinvois_processing_assertions.sql` checks the MyInvois queue, worker-only functions, and audit trail.
 
 `tests/corrections-and-roles.test.ts` checks navigation and invoice actions for the same roles. `tests/document-corrections.test.ts` checks correction rules, input validation, secret exposure, and demo authentication.
 
@@ -51,12 +51,24 @@ Forms and posting buttons are hidden when the signed-in role lacks the permissio
 - Bookkeeper can post stock movements, cash sales, and daily close even though journal posting is withheld. Only owner, admin, and accountant can reverse those records.
 - Auditor and viewer navigation hides the entry screens, although some of those records are readable through the database.
 
-## Manual browser check with real users
+## Browser role tests
 
-This has not been run. It needs:
+```bash
+npm run test:e2e
+```
 
-1. A non-production Supabase project or a local Supabase stack with all migrations applied.
-2. Three separate test users, each with one active membership: bookkeeper, auditor, and viewer. Keep the owner account as it is.
-3. A test company with a chart of accounts, mappings, and an open fiscal year.
+Requires Docker, the Supabase CLI, and Google Chrome. Set `E2E_CHROME_PATH` or `E2E_BROWSER_CHANNEL` to use another Chromium browser.
 
-Then sign in as each user and confirm the navigation, the absence of forbidden actions, and that reports load. Close a period only in that test environment.
+`scripts/test-e2e.mjs` starts a disposable Supabase stack named `erp-e2e` on ports 55320 to 55322, applies every migration, builds the application against it, and serves it on `127.0.0.1:3100`. Variables from local `.env*` files are blanked, and the run stops if the Supabase URL is not local. The stack is removed afterwards. `E2E_KEEP=1` leaves it running for debugging.
+
+`tests/e2e/roles.mjs` creates one disposable user for each of owner, admin, accountant, bookkeeper, auditor, and viewer and checks:
+
+- Navigation matches the database grants and every visible route loads.
+- Guarded routes show the denial message.
+- Create, post, cancel, reverse, period, settings, and MyInvois controls appear only with the matching permission.
+- Profit and loss, balance sheet, trial balance, and ledger show data.
+- Forbidden operations are rejected through server actions, the application API, and direct database calls, and leave the data unchanged.
+- Permitted roles create customers and post journals in the UI, lock and unlock a period, and see the locked-period message.
+- MyInvois controls submit, refresh, cancel, reject, and retry, and stop before any network call because the disposable company holds only placeholder ciphertext.
+
+Run `npm run build` again afterwards if a local production build is needed, because the e2e build embeds the disposable Supabase URL.

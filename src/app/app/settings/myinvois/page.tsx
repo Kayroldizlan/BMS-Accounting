@@ -3,16 +3,19 @@ import Link from "next/link";
 import { updateCompanyProfileAction } from "@/app/actions/myinvois";
 import { ActionForm } from "@/components/workspace/action-form";
 import { Denied } from "@/components/workspace/denied";
-import { EmptyState } from "@/components/workspace/empty-state";
+import { MyInvoisPanel, type SubmissionRow } from "@/components/workspace/myinvois-panel";
 import { PageHeader } from "@/components/workspace/page-header";
 import { ProfileFields } from "@/components/workspace/profile-fields";
 import { RecordTable } from "@/components/workspace/record-table";
-import { StatusBadge } from "@/components/workspace/status-badge";
 import { readServerEnv } from "@/lib/env";
-import { COMPANY_PROFILE_FIELDS, buyerProfileIncomplete, companyProfileGaps, credentialConfigured } from "@/lib/myinvois/readiness";
+import { COMPANY_PROFILE_FIELDS, buyerProfileIncomplete, companyProfileGaps } from "@/lib/myinvois/readiness";
+import { myInvoisRuntime } from "@/lib/myinvois/runtime";
+import { readCredentialStatus } from "@/lib/myinvois/service";
 import { createReadClient } from "@/lib/supabase/read";
 import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { companySelect } from "@/lib/workspace/query";
+
+export const maxDuration = 60;
 
 export default async function MyInvoisSettingsPage() {
   const { session, company } = await requireWorkspace();
@@ -21,20 +24,21 @@ export default async function MyInvoisSettingsPage() {
   }
 
   const env = readServerEnv();
+  const runtime = myInvoisRuntime();
   const supabase = await createReadClient();
+  const credentials = session.demo ? null : await readCredentialStatus(company.id, runtime.environment).catch(() => null);
+  const installed = credentials !== null;
   const [{ data: companyRow }, { data: settings }, submissions, customers, addresses] = await Promise.all([
     supabase.from("companies").select("legal_name, registration_no, tin").eq("id", company.id).maybeSingle(),
     supabase.from("ar_settings").select("*").eq("company_id", company.id).maybeSingle(),
-    companySelect<{
-      id: string;
-      source_type: string;
-      environment: string;
-      status: string;
-      attempt_count: number;
-      last_error: string | null;
-    }>("ar_myinvois_submissions", "id, source_type, environment, status, attempt_count, last_error", company.id, {
-      column: "created_at",
-    }),
+    companySelect<SubmissionRow>(
+      "ar_myinvois_submissions",
+      `id, source_type, source_id, environment, status, attempt_count, last_error, lhdn_uuid, long_id${
+        installed ? ", pending_action, code_number, validated_at, reject_requested_at, status_reason" : ""
+      }`,
+      company.id,
+      { column: "created_at" },
+    ),
     companySelect<{ id: string; tin: string | null; registration_no: string | null; phone: string | null }>(
       "customers",
       "id, tin, registration_no, phone",
@@ -63,24 +67,42 @@ export default async function MyInvoisSettingsPage() {
   );
   const incompleteCustomers = customers.filter((row) => buyerProfileIncomplete(row) || !addressed.has(row.id)).length;
   const canEditProfile = hasPermission(session, "settings.manage");
-  const sandboxReady = credentialConfigured(env.MYINVOIS_SANDBOX_CLIENT_ID, env.MYINVOIS_SANDBOX_CLIENT_SECRET);
-  const productionReady = credentialConfigured(env.MYINVOIS_PRODUCTION_CLIENT_ID, env.MYINVOIS_PRODUCTION_CLIENT_SECRET);
+  const expiresAt = credentials?.certificate_expires_at ? new Date(credentials.certificate_expires_at) : null;
+  const certificateReady = Boolean(credentials?.has_certificate && expiresAt && expiresAt > new Date());
+  const ready = installed && runtime.live && runtime.serverReady && certificateReady;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="MyInvois"
-        description="Halaman ini menyemak kesediaan. Penghantaran langsung ke LHDN kekal dimatikan."
+        description={
+          runtime.live
+            ? `Penghantaran langsung ke MyInvois ${runtime.environment} diaktifkan.`
+            : "Halaman ini menyemak kesediaan. Penghantaran langsung ke LHDN dimatikan."
+        }
       />
       <RecordTable
         columns={["Semakan", "Status", "Catatan"]}
         rows={[
           ["Persekitaran", env.MYINVOIS_ENVIRONMENT, "Sandbox dan production menggunakan hos berasingan."],
-          ["Kelayakan sandbox", sandboxReady ? "Dikonfigurasi" : "Tiada", "Nilai rahsia tidak dipaparkan."],
-          ["Kelayakan production", productionReady ? "Dikonfigurasi" : "Tiada", "Nilai rahsia tidak dipaparkan."],
+          [
+            "Kelayakan syarikat",
+            credentials?.configured ? "Disimpan" : "Tiada",
+            "Client ID dan client secret disulitkan untuk syarikat ini.",
+          ],
           ["Kunci penyulitan", env.APP_ENCRYPTION_KEY?.trim() ? "Dikonfigurasi" : "Tiada", "APP_ENCRYPTION_KEY untuk menyimpan rahsia."],
-          ["Penghantaran langsung", "Dimatikan", "API tempatan hanya beratur dan tidak menghantar dokumen."],
-          ["Tandatangan digital", "Belum ada", "Dokumen versi 1.1 memerlukan sijil tandatangan Malaysia."],
+          [
+            "Penghantaran langsung",
+            runtime.live ? "Diaktifkan" : "Dimatikan",
+            runtime.live ? "Giliran diproses oleh pelayan." : "Tiada dokumen dihantar ke LHDN.",
+          ],
+          [
+            "Tandatangan digital",
+            certificateReady ? "Sedia" : credentials?.has_certificate ? "Tamat tempoh" : "Tiada sijil",
+            credentials?.has_certificate
+              ? `${credentials.certificate_subject ?? "Sijil"} · sah hingga ${expiresAt?.toISOString().slice(0, 10) ?? "—"}`
+              : "Dokumen versi 1.1 memerlukan sijil tandatangan digital syarikat.",
+          ],
           canReadSettings
             ? [
                 "Profil syarikat",
@@ -128,20 +150,15 @@ export default async function MyInvoisSettingsPage() {
           )}
         </section>
       ) : null}
-      {submissions.length === 0 ? (
-        <EmptyState title="Belum ada penghantaran" body="Tiada dokumen MyInvois direkod untuk syarikat ini." />
-      ) : (
-        <RecordTable
-          columns={["Sumber", "Persekitaran", "Status", "Percubaan", "Ralat"]}
-          rows={submissions.map((row) => [
-            row.source_type,
-            row.environment,
-            <StatusBadge key={row.id} status={row.status} />,
-            String(row.attempt_count),
-            row.last_error ?? "—",
-          ])}
-        />
-      )}
+      <MyInvoisPanel
+        session={session}
+        companyId={company.id}
+        environment={runtime.environment}
+        submissions={submissions}
+        installed={installed}
+        ready={ready}
+        serverReady={runtime.serverReady}
+      />
     </div>
   );
 }

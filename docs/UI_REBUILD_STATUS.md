@@ -45,7 +45,7 @@ Date: 2026-12-24.
 
 ## Not active
 
-- Live MyInvois submission
+- Live MyInvois submission (implemented and mock-tested, disabled until credentials exist)
 - Paid subscription, WhatsApp credit, and affiliate flows
 - Hosted migration and production deployment
 

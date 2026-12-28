@@ -6,11 +6,11 @@
 | --- | --- | --- |
 | Supabase URL and publishable key | `NEXT_PUBLIC_` environment variables | Yes, RLS still applies |
 | Supabase secret or service-role key | Server environment | Never |
-| MyInvois client id and secret | Server environment, or ciphertext in `integration_credentials` | Never |
+| MyInvois client id, client secret, signing certificate, and private key | AES-256-GCM ciphertext in `integration_credentials` | Never |
 | `APP_ENCRYPTION_KEY` | Server environment | Never |
 | `CRON_SECRET` | Server environment | Never |
 
-`assertNoPublicSecrets` rejects known secret names if they are given a `NEXT_PUBLIC_` prefix. MyInvois exchange logs redact bearer tokens, client secrets, and access tokens.
+`assertNoPublicSecrets` rejects known secret names if they are given a `NEXT_PUBLIC_` prefix. MyInvois exchange logs redact client ids, client secrets, bearer tokens, and access tokens.
 
 ## Authentication
 
@@ -39,7 +39,7 @@ The `company-documents` bucket is private. Object paths start with the company i
 
 ## MyInvois
 
-Sandbox and production use different hosts and different credentials. The client is marked `server-only`. A document remains unvalidated until LHDN returns `Valid`. Cancellation and rejection stay on the server and will be permission-checked with `einvoice.cancel` when those actions are exposed.
+Sandbox and production use different hosts and different credentials. The client is marked `server-only`. A document remains unvalidated until LHDN returns `Valid`. Cancellation and rejection require `einvoice.cancel`. Only the server worker records LHDN results. `/api/cron/myinvois` requires `CRON_SECRET`.
 
 ## Accounts receivable
 

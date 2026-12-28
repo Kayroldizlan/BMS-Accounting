@@ -2,6 +2,9 @@
   "name": "erp",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,7 +12,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:db": "bash scripts/test-migrations.sh"
+    "test:db": "bash scripts/test-migrations.sh",
+    "test:e2e": "node scripts/test-e2e.mjs",
+    "check:deploy-env": "node scripts/check-deploy-env.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -35,6 +40,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "playwright-core": "^1.63.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^3.2.4"

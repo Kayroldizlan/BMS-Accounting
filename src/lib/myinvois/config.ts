@@ -23,6 +23,7 @@ export const MYINVOIS_PATHS = {
   getDocument: (uuid: string) => `/api/v1.0/documents/${encodeURIComponent(uuid)}/raw`,
   getDocumentDetails: (uuid: string) =>
     `/api/v1.0/documents/${encodeURIComponent(uuid)}/details`,
+  searchDocuments: "/api/v1.0/documents/search",
   documentState: (uuid: string) =>
     `/api/v1.0/documents/state/${encodeURIComponent(uuid)}/state`,
 } as const;
@@ -60,4 +61,23 @@ export function isConfirmedLhdnValidation(status: LocalEinvoiceStatus): boolean 
 export function nextRetryAt(attemptCount: number, now = new Date()): Date {
   const delaySeconds = Math.min(60 * 30, 2 ** Math.max(attemptCount, 0) * 15);
   return new Date(now.getTime() + delaySeconds * 1000);
+}
+
+export function retryDelaySeconds(attemptCount: number, retryAfter?: number | null): number {
+  const backoff = Math.min(60 * 30, 2 ** Math.max(attemptCount, 0) * 15);
+  return Math.max(backoff, retryAfter ?? 0);
+}
+
+export function myInvoisValidationUrl(environment: MyInvoisEnvironment, uuid: string, longId: string): string {
+  return `${MYINVOIS_HOSTS[environment].portalBaseUrl}/${encodeURIComponent(uuid)}/share/${encodeURIComponent(longId)}`;
+}
+
+/** Live traffic to LHDN is off unless explicitly enabled; production needs a second switch. */
+export function liveSubmissionEnabled(env: {
+  MYINVOIS_ENVIRONMENT: MyInvoisEnvironment;
+  MYINVOIS_LIVE_SUBMIT: string;
+  MYINVOIS_ALLOW_PRODUCTION: string;
+}): boolean {
+  if (env.MYINVOIS_LIVE_SUBMIT !== "true") return false;
+  return env.MYINVOIS_ENVIRONMENT === "sandbox" || env.MYINVOIS_ALLOW_PRODUCTION === "true";
 }

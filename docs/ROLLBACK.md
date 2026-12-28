@@ -24,6 +24,10 @@ Posted journals are immutable. Do not delete posted accounting records to undo a
 
 `202612280029_myinvois_profiles` adds one nullable column and two functions. It changes no existing rows.
 
+`202612280030_myinvois_processing` adds columns, tables, and functions without changing existing rows. The application runs with or without it. An older build can still queue submissions after it is applied, but those stay idle until retried. Once MyInvois results exist, keep `myinvois_payloads` and `myinvois_rejections` and use a forward fix.
+
 ## MyInvois rollback
+
+Set `MYINVOIS_LIVE_SUBMIT=false` to stop all traffic to LHDN. Queued jobs wait until it is enabled again.
 
 Accounting posting and LHDN status stay separate. Rolling back the application does not cancel a document already accepted by LHDN. Cancellation, if still inside the official window, is a separate LHDN action and must not be attempted without credentials and owner approval.

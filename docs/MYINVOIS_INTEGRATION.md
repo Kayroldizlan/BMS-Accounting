@@ -1,71 +1,111 @@
 # MyInvois integration
 
-Phase 2 links MyInvois to posted sales invoices, credit notes, and debit notes. It does not submit real documents.
+The integration builds, signs, and submits MyInvois version 1.1 XML for posted sales invoices, credit notes, and debit notes. It has been tested against mocked LHDN responses and the official signed sample. No document has been sent to the LHDN sandbox or production.
 
 ## Official contract used
 
-- Submit endpoint already implemented by the Phase 0 client: `POST /api/v1.0/documentsubmissions/`
-- Submission document fields: `format`, `document`, `documentHash`, `codeNumber`
-- Invoice type codes: `01` invoice, `02` credit note, `03` debit note
-- Document version prepared by the mapper: `1.1`
-- Sandbox host: `https://preprod-api.myinvois.hasil.gov.my`
-- Production host: `https://api.myinvois.hasil.gov.my`
+Reviewed against `https://sdk.myinvois.hasil.gov.my` on 2026-12-28 (latest release note dated 25 September 2026).
 
-The mapper follows the Invoice v1.1 field list and the official Invoice 1.1 JSON sample. Credit notes and debit notes include the original invoice number and LHDN UUID when the original invoice is already valid.
+| Operation | Endpoint |
+| --- | --- |
+| Login | `POST /connect/token` with `client_credentials` and scope `InvoicingAPI` |
+| Submit | `POST /api/v1.0/documentsubmissions/` |
+| Submission status | `GET /api/v1.0/documentsubmissions/{submissionUid}` |
+| Invalid document details | `GET /api/v1.0/documents/{uuid}/details` |
+| Recovery lookup | `GET /api/v1.0/documents/search` |
+| Cancel or reject | `PUT /api/v1.0/documents/state/{UUID}/state` |
 
-## Status rules
+- Sandbox: `https://preprod-api.myinvois.hasil.gov.my`. Production: `https://api.myinvois.hasil.gov.my`.
+- Type codes: `01` invoice, `02` credit note, `03` debit note. Version `1.1`.
+- Validation link: `{portal}/{uuid}/share/{longId}`.
 
-- Accounting posting status and MyInvois status are separate.
-- Queueing does not mark a document valid.
-- `valid` requires an LHDN UUID and long ID.
-- A submitted or valid document is not queued again.
-- Failed submissions may be queued again.
-- Request and response history is stored on `ar_myinvois_attempts` and the existing MyInvois exchange tables.
+## Components
 
-## Not done in this phase
+- `src/lib/myinvois/xml.ts` builds minified UBL 2.1 XML in Canonical XML 1.1 form and checks the official field limits and totals.
+- `src/lib/myinvois/signature.ts` adds the XAdES signature. Document digest, signature, certificate digest, issuer name, serial number, and signed properties digest reproduce the official `/files/one-doc-signed.xml` sample.
+- `src/lib/myinvois/client.ts` calls LHDN with a 30-second timeout, caches tokens per credential, and reads `Retry-After`.
+- `src/lib/myinvois/worker.ts` processes queued jobs. `src/lib/myinvois/runtime.ts` connects it to the database.
+- `src/lib/myinvois/service.ts` handles user requests from the UI and API.
+- `supabase/migrations/202612280030_myinvois_processing.sql` adds the queue, rejection, and worker functions.
 
-- Digital signature required by document version 1.1
-- Live sandbox or production submission
-- Automatic polling worker
-- Taxpayer TIN validation against LHDN
-- Cancel and reject actions against LHDN
-- Retry worker for failed submissions
+`src/lib/myinvois/ar-mapping.ts` keeps the earlier JSON mapping. Live submission uses the XML builder.
 
-The submit API returns `liveSubmit: false`.
+## Document content
 
-Official rules used for the gap review:
+- Issue date and time are the UTC time at which the worker signs the document, as LHDN requires the current time.
+- Line discounts and the share of a document discount are sent as line allowances. Inclusive prices are converted to tax-exclusive prices.
+- Tax is grouped by tax type. Each taxed tax code needs a MyInvois tax type (`01` to `05`), set on `/app/settings/myinvois`. Untaxed lines default to `06`. Tax exemption (`E`) is not supported.
+- Credit and debit notes reference the original invoice number and its valid LHDN UUID in the same environment.
+- Lines without a classification code use the company default. A missing code blocks submission.
+- Unit of measure is `C62`. Tourism tax registration is sent as `NA`.
+- Documents larger than 300 KB are refused.
 
-- Validate taxpayer TIN before relying on it: `GET /api/v1.0/taxpayer/validate/{tin}`
-- Submit documents: `POST /api/v1.0/documentsubmissions/`
-- Cancel or reject: `PUT /api/v1.0/documents/state/{UUID}/state` within the official window, currently documented as 72 hours from validation
-- Version 1.1 documents require a Malaysian digital signature
+## Credentials
 
-`/app/settings/myinvois` reports readiness without displaying secrets and without submitting documents.
+- Users with `settings.manage` enter the client ID, client secret, signing certificate (PEM), and unencrypted private key (PEM) on `/app/settings/myinvois`.
+- The certificate must be RSA, currently valid, carry the Document Signing usage, and match the company TIN and registration number.
+- Values are encrypted with AES-256-GCM using `APP_ENCRYPTION_KEY` and stored in `integration_credentials`, bound to the company, environment, and field. Clients cannot read that table.
+- Only the certificate subject and expiry are shown.
+- Intermediary login (`onbehalfof`) is not implemented. Each company uses its own ERP credentials.
+
+## Switches
+
+- `MYINVOIS_ENVIRONMENT` selects `sandbox` (default) or `production`.
+- `MYINVOIS_LIVE_SUBMIT=true` allows the worker to contact LHDN. It is off by default.
+- Production also requires `MYINVOIS_ALLOW_PRODUCTION=true`.
+- `APP_ENCRYPTION_KEY` and `SUPABASE_SECRET_KEY` are required to store credentials and run the worker.
+
+## Queue processing
+
+- One submission row exists per company, document, and environment. Queueing an already queued document returns the same row.
+- The worker claims one job at a time with a five-minute lease.
+- The signed XML is stored in `myinvois_payloads` before it is sent.
+- After a timeout, server error, or duplicate response, the worker searches LHDN for the same document number and issue time. A found document is adopted. Otherwise the identical signed bytes are resent. A payload older than 48 hours that LHDN does not have is replaced.
+- Transient failures back off exponentially and respect `Retry-After`. After eight failures a submission becomes `failed`.
+- Status is polled every 4 seconds, three times per run, and then rescheduled. Document details are read only for invalid documents.
+- User actions process a few jobs immediately. A scheduler should call `POST /api/cron/myinvois` with `Authorization: Bearer <CRON_SECRET>` every minute to finish retries and polling.
+
+## Actions
+
+| Action | Permission | Rule |
+| --- | --- | --- |
+| Submit | `ar.myinvois.submit` | Posted invoice, or posted note whose invoice is valid in MyInvois |
+| Check status | `ar.myinvois.submit` | Submitted or valid document |
+| Retry | `ar.myinvois.submit` | Failed, invalid, or cancelled document |
+| Cancel | `einvoice.cancel` | Valid document within 72 hours of validation, reason up to 300 characters |
+| Reject | `einvoice.cancel` | A valid document received by this company, once |
+
+API: `POST /api/ar/myinvois/submit`, `POST /api/ar/myinvois/action`, `POST /api/ar/myinvois/reject`, `GET /api/ar/myinvois/status`.
+
+## Status, errors, and audit
+
+- Accounting posting and MyInvois status are separate. `valid` requires an LHDN UUID and long ID.
+- Only the server worker records LHDN results. Signed-in users can no longer call `record_myinvois_result`.
+- `ar_myinvois_attempts` and `myinvois_exchanges` are append-only. Exchange logs redact client ID, client secret, bearer tokens, and access tokens, and omit document bodies.
+- Requests, status changes, credential updates, and tax type changes write `myinvois.*` audit events.
+- A sandbox result does not overwrite an invoice status that has a production submission.
 
 ## Profile entry
 
-- Users with `settings.manage` save the company TIN, registration number, SST number, MSIC code, activity, contact, address, and default classification code on `/app/settings/myinvois`. Account mappings must exist first. `update_myinvois_company_profile` writes `myinvois.company_profile_updated`.
-- Users with `ar.customer.update` open a customer from `/app/customers` and save the buyer identity and billing address. `update_myinvois_customer_profile` writes `myinvois.customer_profile_updated`.
-- State is stored as the MyInvois code `01` to `17`.
+- Users with `settings.manage` save the company TIN, registration number, SST number, MSIC code, activity, contact, address, and default classification code on `/app/settings/myinvois`. Account mappings must exist first.
+- Users with `ar.customer.update` open a customer from `/app/customers` and save the buyer identity and billing address.
+- Malaysian addresses use state codes `01` to `16`. Foreign addresses may use `17`.
 - A new invoice can carry a three-digit classification code. Lines without one use the company default.
 
+## Limits
 
-## Code review, 2026-12-28
+- Not yet verified against the LHDN sandbox.
+- Refund notes, self-billed documents, consolidated invoices, and tax exemptions are not supported.
+- TIN validation against LHDN before submission is not wired to the UI.
+- Submissions queued before migration `202612280030` stay idle until a user retries them.
 
-- `MyInvoisClient` is not instantiated by any page or route. `/api/ar/myinvois/submit` prepares an envelope and queues a record only.
-- The queued record does not store the prepared document, and nothing processes the queue.
-- Client calls time out after 30 seconds, non-JSON responses are recorded, and the token cache is keyed by environment and client id.
-- Stored tax fractions are sent as percentages. Credit and debit note lines derive their percentage from the line tax and use the company default classification, or `022` when none is set.
-- Only a posted credit note can be queued, and a queued, submitted, or valid credit note cannot be reversed in accounting.
-- Issue time is the current UTC time while issue date is the document date, so the pair can be inconsistent.
-- Tax type is inferred as `02` for taxed lines and `06` otherwise. The UI does not manage tax codes.
-- The readiness page checks the fields the mapper requires. It does not validate TIN values with LHDN.
-- No signing certificate, sandbox credential, or production credential is configured.
+## Inputs still required for sandbox
 
-## Inputs still required
-
-1. `MYINVOIS_SANDBOX_CLIENT_ID` and `MYINVOIS_SANDBOX_CLIENT_SECRET` from the MyInvois sandbox portal, stored on the server.
-2. Company TIN, registration number, MSIC code, business activity, phone, address, city, state, and default classification code.
-3. Buyer TIN, registration or identity number, phone, and billing address for each customer.
-4. A Malaysian digital signing certificate and private key for document version 1.1, and a decision on where it is stored.
-5. Approval before any sandbox submission, and separate approval and production credentials before production use.
+1. Approval to apply migration `202612280030_myinvois_processing` to `biyzbxehjahrgitpchtx`.
+2. `APP_ENCRYPTION_KEY`: 32 random bytes, base64 encoded, kept in the server secret store.
+3. `SUPABASE_SECRET_KEY` on the server.
+4. `CRON_SECRET` of at least 16 characters and a scheduler calling `/api/cron/myinvois`.
+5. A sandbox ERP client ID and client secret from the MyInvois pre-production portal.
+6. A signing certificate and private key in PEM form whose subject matches the company TIN and registration number.
+7. Complete company and buyer profiles, and a MyInvois tax type for each taxed tax code.
+8. Approval to set `MYINVOIS_LIVE_SUBMIT=true` with `MYINVOIS_ENVIRONMENT=sandbox`.

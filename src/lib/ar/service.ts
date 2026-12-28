@@ -240,15 +240,6 @@ export function arAging(companyId: string, asOf: string) {
   return rpc("ar_aging", { p_company_id: companyId, p_as_of: asOf });
 }
 
-export function queueMyInvois(companyId: string, sourceType: string, sourceId: string, environment: string) {
-  return rpc("queue_myinvois_submission", {
-    p_company_id: companyId,
-    p_source_type: sourceType,
-    p_source_id: sourceId,
-    p_environment: environment,
-  });
-}
-
 export async function updateMyInvoisCompanyProfile(companyId: string, profile: Record<string, string | undefined>) {
   await rpc("update_myinvois_company_profile", { p_company_id: companyId, p_profile: profile });
 }
