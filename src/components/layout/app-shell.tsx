@@ -16,7 +16,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/messages";
-import { NAV_GROUPS } from "@/lib/nav";
+import { visibleNavGroups } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 type ShellCompany = { id: string; legalName: string; role: string };
@@ -41,10 +41,7 @@ export function AppShell({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const groups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => demo || !item.permission || permissions.includes(item.permission)),
-  })).filter((group) => group.items.length > 0);
+  const groups = visibleNavGroups(permissions, demo);
 
   const nav = (
     <nav className="flex flex-col gap-4" aria-label="Primary">
@@ -77,8 +74,8 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[17rem_1fr]">
-      <aside className="hidden overflow-y-auto border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col lg:gap-6 lg:p-4">
+    <div className="app-shell min-h-svh bg-background lg:grid lg:grid-cols-[17rem_1fr]">
+      <aside data-print-hide className="hidden overflow-y-auto border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col lg:gap-6 lg:p-4">
         <div>
           <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
             MYR · 1 Apr–31 Mac
@@ -89,7 +86,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-h-svh flex-col">
-        <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+        <header data-print-hide className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="outline" size="icon" className="lg:hidden" aria-label="Open menu">
@@ -150,7 +147,7 @@ export function AppShell({
         </header>
 
         {demo ? (
-          <p className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
+          <p data-print-hide className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
             Demo session. Data on these screens is synthetic and read-only. It is not stored in Supabase.
           </p>
         ) : null}

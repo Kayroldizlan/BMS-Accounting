@@ -8,12 +8,13 @@ import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { createReadClient } from "@/lib/supabase/read";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function GoodsReceiptsPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const supabase = await createReadClient();
   const [rows, orders] = await Promise.all([
     companySelect<{ id: string; grn_number: string | null; receipt_date: string; status: string }>(
@@ -32,7 +33,7 @@ export default async function GoodsReceiptsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "goodsReceipts")} description="Pos GRN mengemas kini kuantiti diterima. Tiada jurnal GRNI dalam fasa ini." />
-      <ActionForm action={createGoodsReceiptAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createGoodsReceiptAction} allowed={can("ap.grn.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pesanan belian" name="purchaseOrderId" options={orders.map((row) => ({ value: row.id, label: row.po_number ?? row.id }))} required />
         <Field label="Tarikh" name="receiptDate" type="date" defaultValue={todayIso()} required />
         <Field label="Rujukan DO" name="deliveryOrderReference" />
@@ -57,8 +58,8 @@ export default async function GoodsReceiptsPage() {
             row.grn_number ?? "Draf",
             row.receipt_date,
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postGoodsReceiptAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
-              <ActionForm key={`${row.id}-r`} action={reverseGoodsReceiptAction} submitLabel="Songsang">
+            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postGoodsReceiptAction} allowed={can("ap.grn.post")} id={row.id} label="Pos" /> : row.status === "posted" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseGoodsReceiptAction} allowed={can("ap.grn.reverse")} submitLabel="Songsang">
                 <input type="hidden" name="id" value={row.id} />
                 <Field label="Sebab" name="reason" required />
               </ActionForm>

@@ -10,13 +10,14 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 import { accountOptions, supplierOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function AdjustmentsPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const [rows, suppliers, accounts] = await Promise.all([
     companySelect<{ id: string; adjustment_number: string | null; adjustment_date: string; adjustment_type: string; status: string; total: string; outstanding_amount: string }>(
       "supplier_adjustments",
@@ -31,7 +32,7 @@ export default async function AdjustmentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "adjustments")} description="Nota kredit pembekal mengurangkan pemiutang. Nota debit menambah pemiutang." />
-      <ActionForm action={createAdjustmentAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createAdjustmentAction} allowed={can("ap.adjustment.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pembekal" name="supplierId" options={suppliers} required />
         <SelectField label="Jenis" name="adjustmentType" options={[{ value: "supplier_credit_note", label: "Nota kredit" }, { value: "supplier_debit_note", label: "Nota debit" }]} />
         <Field label="Tarikh" name="adjustmentDate" type="date" defaultValue={todayIso()} required />
@@ -49,8 +50,8 @@ export default async function AdjustmentsPage() {
             displayMoney(row.total),
             displayMoney(row.outstanding_amount),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postAdjustmentAction} id={row.id} label="Pos" /> : row.status === "posted" ? (
-              <ActionForm key={`${row.id}-r`} action={reverseAdjustmentAction} submitLabel="Songsang">
+            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postAdjustmentAction} allowed={can("ap.adjustment.post")} id={row.id} label="Pos" /> : row.status === "posted" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseAdjustmentAction} allowed={can("ap.adjustment.reverse")} submitLabel="Songsang">
                 <input type="hidden" name="id" value={row.id} />
                 <Field label="Sebab" name="reason" required />
               </ActionForm>

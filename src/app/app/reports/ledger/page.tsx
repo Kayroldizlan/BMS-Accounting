@@ -16,7 +16,7 @@ export default async function LedgerPage({
 }) {
   const { company, locale } = await requireWorkspace();
   const params = await searchParams;
-  const period = await getWorkspacePeriod(params);
+  const period = await getWorkspacePeriod(company.id, params);
   const accounts = await accountOptions(company.id);
   let rows: Array<Record<string, string>> = [];
   try {

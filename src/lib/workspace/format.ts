@@ -10,7 +10,7 @@ export function displayMoney(value: string | number | null | undefined): string 
 }
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
 }
 
 export function addDays(isoDate: string, days: number): string {

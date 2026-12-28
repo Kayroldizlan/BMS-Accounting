@@ -8,13 +8,14 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function DebitNotesPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const [notes, customers] = await Promise.all([
     companySelect<{ id: string; debit_note_number: string | null; debit_date: string; status: string; total: string }>(
       "sales_debit_notes",
@@ -28,10 +29,10 @@ export default async function DebitNotesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "debitNotes")} description="Nota debit menambah baki penghutang selepas dipos." />
-      <ActionForm action={createDebitNoteAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createDebitNoteAction} allowed={can("ar.debit_note.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pelanggan" name="customerId" options={customers} required />
         <Field label="Tarikh" name="noteDate" type="date" defaultValue={todayIso()} required />
-        <DocumentLinesEditor mode="amount" />
+        <DocumentLinesEditor mode="amount" withTax />
       </ActionForm>
       {notes.length === 0 ? (
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
@@ -43,7 +44,7 @@ export default async function DebitNotesPage() {
             row.debit_date,
             displayMoney(row.total),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postDebitNoteAction} id={row.id} label="Pos" /> : "—",
+            row.status === "draft" ? <InlineAction key={`${row.id}-p`} action={postDebitNoteAction} allowed={can("ar.debit_note.post")} id={row.id} label="Pos" /> : "—",
           ])}
         />
       )}

@@ -4,22 +4,26 @@ import { Label } from "@/components/ui/label";
 export function Field({
   label,
   name,
+  id = name,
   type = "text",
   defaultValue,
   required,
   step,
+  maxLength,
 }: {
   label: string;
   name: string;
+  id?: string;
   type?: string;
   defaultValue?: string;
   required?: boolean;
   step?: string;
+  maxLength?: number;
 }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} type={type} defaultValue={defaultValue} required={required} step={step} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} name={name} type={type} defaultValue={defaultValue} required={required} step={step} maxLength={maxLength} />
     </div>
   );
 }
@@ -27,21 +31,23 @@ export function Field({
 export function SelectField({
   label,
   name,
+  id = name,
   options,
   defaultValue,
   required,
 }: {
   label: string;
   name: string;
+  id?: string;
   options: Array<{ value: string; label: string }>;
   defaultValue?: string;
   required?: boolean;
 }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <select
-        id={name}
+        id={id}
         name={name}
         defaultValue={defaultValue}
         required={required}

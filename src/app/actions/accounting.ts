@@ -123,19 +123,19 @@ export async function createJournalAction(_state: ActionState, formData: FormDat
   });
 }
 
-export async function postJournalAction(formData: FormData) {
-  await rejectDemoWrite();
-  await requirePermission("journal.post");
-  await postJournal(required(formData, "id"));
-  revalidatePath("/app/journals");
-  revalidatePath("/app/documents");
+export async function postJournalAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/journals", async () => {
+    await requirePermission("journal.post");
+    await postJournal(required(formData, "id"));
+    revalidatePath("/app/documents");
+  });
 }
 
-export async function cancelJournalAction(formData: FormData) {
-  await rejectDemoWrite();
-  await requirePermission("journal.draft");
-  await cancelDraftJournal(required(formData, "id"));
-  revalidatePath("/app/journals");
+export async function cancelJournalAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/journals", async () => {
+    await requirePermission("journal.draft");
+    await cancelDraftJournal(required(formData, "id"));
+  });
 }
 
 export async function reverseJournalAction(_state: ActionState, formData: FormData) {

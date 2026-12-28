@@ -2,7 +2,7 @@
 
 Standalone double-entry accounting for Malaysian businesses. This application is independent of BMS.
 
-Phase 0 is the review gate. It establishes architecture, tenancy, authentication, permissions, the financial calendar, and the LHDN MyInvois boundary. Journal posting and other accounting modules stay closed until Phase 0 is approved.
+The application covers the general ledger, receivables, payables, inventory, cash operations, fixed assets, equity, and financial reports. Live MyInvois submission is disabled.
 
 ## Stack
 
@@ -24,6 +24,16 @@ Fill `.env.local` with a Supabase project URL and publishable key before signing
 
 The app runs without Supabase. Protected routes redirect to `/setup` until the public keys are present. No sample companies or financial records are created.
 
+## Daily use
+
+1. Sign in with a real user. Do not set `LOCAL_DEMO_AUTH` outside local development.
+2. Select the company, confirm the chart of accounts, account mappings, and an open financial period.
+3. Save documents as drafts first. Post only when the period is open. Correct a posted document from the correction panel on its page with a date and a reason.
+4. Use the financial-year and month filters on reports. Drafts do not belong in the ledger.
+5. Keep MyInvois live submission disabled until sandbox credentials, company identity, and a signing certificate are available.
+
+Deployment and rollback are documented separately. This repository does not deploy the application. See `docs/CORRECTION_GAPS.md` for cancellation and reversal flows and their limits, and `docs/ACCESS_AND_PERIOD_TESTING.md` for role and period checks.
+
 ## Checks
 
 ```bash
@@ -34,7 +44,7 @@ npm run lint
 npm run build
 ```
 
-`npm run test:db` applies the Phase 0 migrations to a disposable local PostgreSQL database and checks company isolation, audit immutability, and the rule that an e-Invoice cannot be marked valid before LHDN confirmation. It does not touch a hosted Supabase project.
+`npm run test:db` applies the migrations to a disposable local PostgreSQL database and checks isolation, accounting, roles, and statements. Use `TEST_DB_DOCKER=1 npm run test:db` on a machine without a local `postgres` user. It does not touch a hosted Supabase project.
 
 ## Migrations
 
@@ -49,4 +59,9 @@ Migration files live in `supabase/migrations`. Do not apply them to a production
 - [docs/ERD.md](./docs/ERD.md)
 - [docs/SECURITY.md](./docs/SECURITY.md)
 - [docs/MIGRATIONS.md](./docs/MIGRATIONS.md)
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)
+- [docs/ROLLBACK.md](./docs/ROLLBACK.md)
+- [docs/CORRECTION_GAPS.md](./docs/CORRECTION_GAPS.md)
+- [docs/ACCESS_AND_PERIOD_TESTING.md](./docs/ACCESS_AND_PERIOD_TESTING.md)
+- [docs/MYINVOIS_INTEGRATION.md](./docs/MYINVOIS_INTEGRATION.md)
 - [docs/PHASE1_REPORT.md](./docs/PHASE1_REPORT.md)

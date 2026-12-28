@@ -1,7 +1,9 @@
+import Link from "next/link";
+
 import { createCustomerAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { Field } from "@/components/workspace/field";
+import { Field, SelectField } from "@/components/workspace/field";
 import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
@@ -28,6 +30,17 @@ export default async function CustomersPage() {
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Kod" name="code" required />
             <Field label="Nama" name="name" required />
+            <SelectField
+              label="Jenis pelanggan"
+              name="customerType"
+              defaultValue="business"
+              required
+              options={[
+                { value: "business", label: "Perniagaan" },
+                { value: "individual", label: "Individu" },
+              ]}
+            />
+            <Field label="Nombor pendaftaran / pengenalan" name="registrationNo" maxLength={40} />
             <Field label="TIN" name="tin" />
             <Field label="Telefon" name="phone" />
             <Field label="E-mel" name="email" type="email" />
@@ -39,7 +52,7 @@ export default async function CustomersPage() {
       ) : (
         <RecordTable
           columns={["Kod", "Nama", "TIN", t(locale, "status")]}
-          rows={rows.map((row) => [row.customer_code, row.name, row.tin ?? "—", <StatusBadge key={row.id} status={row.status} />])}
+          rows={rows.map((row) => [<Link key={`${row.id}-link`} className="underline" href={`/app/customers/${row.id}`}>{row.customer_code}</Link>, row.name, row.tin ?? "—", <StatusBadge key={row.id} status={row.status} />])}
         />
       )}
     </div>

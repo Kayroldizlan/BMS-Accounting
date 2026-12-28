@@ -9,17 +9,20 @@ type Line = {
   quantity: string;
   unitPrice: string;
   amount: string;
+  taxAmount: string;
   accountId: string;
 };
 
-const emptyLine = (): Line => ({ description: "", quantity: "1", unitPrice: "", amount: "", accountId: "" });
+const emptyLine = (): Line => ({ description: "", quantity: "1", unitPrice: "", amount: "", taxAmount: "", accountId: "" });
 
 export function DocumentLinesEditor({
   mode,
   accounts,
+  withTax = false,
 }: {
   mode: "quantityPrice" | "amount" | "requisition";
   accounts?: Array<{ value: string; label: string }>;
+  withTax?: boolean;
 }) {
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
 
@@ -60,17 +63,32 @@ export function DocumentLinesEditor({
             </label>
           ) : null}
           {mode === "amount" ? (
-            <label className="grid gap-1 text-sm">
-              Amaun
-              <input
-                name="amount"
-                inputMode="decimal"
-                value={line.amount}
-                onChange={(event) => update(index, { amount: event.target.value })}
-                required
-                className="h-8 rounded-lg border bg-background px-2"
-              />
-            </label>
+            <>
+              <label className="grid gap-1 text-sm">
+                {withTax ? "Amaun (termasuk cukai)" : "Amaun"}
+                <input
+                  name="amount"
+                  inputMode="decimal"
+                  value={line.amount}
+                  onChange={(event) => update(index, { amount: event.target.value })}
+                  required
+                  className="h-8 rounded-lg border bg-background px-2"
+                />
+              </label>
+              {withTax ? (
+                <label className="grid gap-1 text-sm">
+                  Cukai dalam amaun
+                  <input
+                    name="taxAmount"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={line.taxAmount}
+                    onChange={(event) => update(index, { taxAmount: event.target.value })}
+                    className="h-8 rounded-lg border bg-background px-2"
+                  />
+                </label>
+              ) : null}
+            </>
           ) : (
             <>
               <label className="grid gap-1 text-sm">

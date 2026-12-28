@@ -219,6 +219,14 @@ export function allocateReceipt(receiptId: string, invoiceId: string, amount: st
   });
 }
 
+export function unallocateReceipt(allocationId: string) {
+  return rpc("unallocate_customer_receipt", { p_allocation_id: allocationId });
+}
+
+export function cancelReceipt(receiptId: string, reason: string) {
+  return rpc("cancel_customer_receipt", { p_receipt_id: receiptId, p_reason: reason });
+}
+
 export function customerStatement(companyId: string, customerId: string, from: string, to: string) {
   return rpc("customer_statement", {
     p_company_id: companyId,
@@ -239,4 +247,12 @@ export function queueMyInvois(companyId: string, sourceType: string, sourceId: s
     p_source_id: sourceId,
     p_environment: environment,
   });
+}
+
+export async function updateMyInvoisCompanyProfile(companyId: string, profile: Record<string, string | undefined>) {
+  await rpc("update_myinvois_company_profile", { p_company_id: companyId, p_profile: profile });
+}
+
+export async function updateMyInvoisCustomerProfile(customerId: string, profile: Record<string, string | undefined>) {
+  await rpc("update_myinvois_customer_profile", { p_customer_id: customerId, p_profile: profile });
 }

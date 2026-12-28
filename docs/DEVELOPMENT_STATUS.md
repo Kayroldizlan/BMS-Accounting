@@ -19,13 +19,17 @@ Baseline verified on 2026-12-24. Local `develop` and `origin/develop` are `f95d6
 | Phase 9 | Not started | | | | |
 | Phase 10 | In progress | `cursor/phase-3-1-ap-hardening-7ba1` | | | ERP screens added; hosted migration not run |
 
+## 2026-12-28 update
+
+Branch `cursor/local-demo-auth-7ba1` adds report fixes, document corrections, and MyInvois profile entry. Migrations through `202612280029` are applied to hosted project `biyzbxehjahrgitpchtx`. The application is not deployed.
+
 ## Known limitations
 
 - Unrealised FX revaluation is not implemented.
 - AP reversal effective dates are not yet consistent with historical reports.
 - Live MyInvois, budgets, paid subscription, and external add-ons are not implemented.
-- Operations migrations `202612230023` to `202612230025` are created and have not been applied to a hosted database.
-- No hosted migration or production deployment has been run.
+- No application deployment has been run.
+- See `docs/CORRECTION_GAPS.md` for correction limits.
 - See `docs/UI_REBUILD_STATUS.md` for screen coverage and assumptions.
 
 ## Test commands

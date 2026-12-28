@@ -39,7 +39,7 @@ export function postStockMovement(input: {
   date: string;
   movementType: string;
   quantity: string;
-  unitCost: string;
+  unitCost?: string;
   reference?: string;
 }) {
   return rpc("post_stock_movement", {
@@ -48,12 +48,12 @@ export function postStockMovement(input: {
     p_date: input.date,
     p_movement_type: input.movementType,
     p_quantity: input.quantity,
-    p_unit_cost: input.unitCost,
+    p_unit_cost: input.unitCost ?? null,
     p_reference: input.reference ?? null,
   });
 }
 
-export function createCashSale(input: {
+export function recordCashSale(input: {
   companyId: string;
   date: string;
   method: string;
@@ -62,7 +62,7 @@ export function createCashSale(input: {
   productId?: string;
   quantity?: string;
 }) {
-  return rpc("create_cash_sale", {
+  return rpc("record_cash_sale", {
     p_company_id: input.companyId,
     p_date: input.date,
     p_method: input.method,
@@ -71,10 +71,6 @@ export function createCashSale(input: {
     p_product_id: input.productId ?? null,
     p_quantity: input.quantity ?? null,
   });
-}
-
-export function postCashSale(id: string) {
-  return rpc("post_cash_sale", { p_sale_id: id });
 }
 
 export function createExpense(input: {
@@ -86,8 +82,9 @@ export function createExpense(input: {
   method: string;
   expenseAccountId: string;
   documentKind: "expense" | "voucher";
+  post?: boolean;
 }) {
-  return rpc("create_expense", {
+  return rpc(input.post ? "record_expense" : "create_expense", {
     p_company_id: input.companyId,
     p_date: input.date,
     p_payee: input.payee,
@@ -103,7 +100,7 @@ export function postExpense(id: string) {
   return rpc("post_expense", { p_expense_id: id });
 }
 
-export function createCashTransfer(input: {
+export function recordCashTransfer(input: {
   companyId: string;
   date: string;
   fromAccountId: string;
@@ -111,7 +108,7 @@ export function createCashTransfer(input: {
   amount: string;
   description: string;
 }) {
-  return rpc("create_cash_transfer", {
+  return rpc("record_cash_transfer", {
     p_company_id: input.companyId,
     p_date: input.date,
     p_from: input.fromAccountId,
@@ -121,11 +118,7 @@ export function createCashTransfer(input: {
   });
 }
 
-export function postCashTransfer(id: string) {
-  return rpc("post_cash_transfer", { p_transfer_id: id });
-}
-
-export function createEquityEvent(input: {
+export function recordEquityEvent(input: {
   companyId: string;
   date: string;
   eventType: string;
@@ -133,7 +126,7 @@ export function createEquityEvent(input: {
   method: string;
   description: string;
 }) {
-  return rpc("create_equity_event", {
+  return rpc("record_equity_event", {
     p_company_id: input.companyId,
     p_date: input.date,
     p_event_type: input.eventType,
@@ -141,10 +134,6 @@ export function createEquityEvent(input: {
     p_method: input.method,
     p_description: input.description,
   });
-}
-
-export function postEquityEvent(id: string) {
-  return rpc("post_equity_event", { p_event_id: id });
 }
 
 export function createFixedAsset(input: {
@@ -155,8 +144,10 @@ export function createFixedAsset(input: {
   cost: string;
   residual: string;
   lifeMonths: number;
+  postMethod?: string;
 }) {
-  return rpc("create_fixed_asset", {
+  return rpc(input.postMethod ? "record_fixed_asset" : "create_fixed_asset", {
+    ...(input.postMethod ? { p_method: input.postMethod } : {}),
     p_company_id: input.companyId,
     p_code: input.code,
     p_name: input.name,
@@ -204,6 +195,26 @@ export function matchBankStatementLine(lineId: string, journalLineId: string) {
   return rpc("match_bank_statement_line", {
     p_line_id: lineId,
     p_journal_line_id: journalLineId,
+  });
+}
+
+export function unmatchBankStatementLine(lineId: string) {
+  return rpc("unmatch_bank_statement_line", { p_line_id: lineId });
+}
+
+export function correctDocument(input: {
+  type: string;
+  id: string;
+  action: "cancel" | "reverse";
+  date: string;
+  reason: string;
+}) {
+  return rpc("correct_document", {
+    p_document_type: input.type,
+    p_document_id: input.id,
+    p_action: input.action,
+    p_effective_date: input.date,
+    p_reason: input.reason,
   });
 }
 

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { acceptQuotationAction, convertQuotationAction, createQuotationAction } from "@/app/actions/ar";
 import { ActionForm } from "@/components/workspace/action-form";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -8,13 +10,14 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function QuotationsPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const [rows, customers] = await Promise.all([
     companySelect<{ id: string; quotation_number: string | null; quotation_date: string; status: string; total: string }>(
       "sales_quotations",
@@ -28,7 +31,7 @@ export default async function QuotationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "quotations")} description="Sebut harga tidak mengepos jurnal." />
-      <ActionForm action={createQuotationAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createQuotationAction} allowed={can("ar.quotation.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pelanggan" name="customerId" options={customers} required />
         <Field label="Tarikh" name="quotationDate" type="date" defaultValue={todayIso()} required />
         <DocumentLinesEditor mode="quantityPrice" />
@@ -39,14 +42,16 @@ export default async function QuotationsPage() {
         <RecordTable
           columns={["Nombor", "Tarikh", "Jumlah", "Status", ""]}
           rows={rows.map((row) => [
-            row.quotation_number ?? "Draf",
+            <Link key={row.id} href={`/app/sales/quotations/${row.id}`} className="underline">
+              {row.quotation_number ?? "Draf"}
+            </Link>,
             row.quotation_date,
             displayMoney(row.total),
             <StatusBadge key={row.id} status={row.status} />,
             row.status === "draft" || row.status === "sent" ? (
-              <InlineAction key={`${row.id}-a`} action={acceptQuotationAction} id={row.id} label="Terima" />
+              <InlineAction key={`${row.id}-a`} action={acceptQuotationAction} allowed={can("ar.quotation.approve")} id={row.id} label="Terima" />
             ) : row.status === "accepted" ? (
-              <InlineAction key={`${row.id}-c`} action={convertQuotationAction} id={row.id} label="Tukar kepada pesanan" />
+              <InlineAction key={`${row.id}-c`} action={convertQuotationAction} allowed={can("ar.quotation.approve")} id={row.id} label="Tukar kepada pesanan" />
             ) : "—",
           ])}
         />

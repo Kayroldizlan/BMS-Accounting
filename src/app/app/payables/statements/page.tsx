@@ -16,7 +16,7 @@ export default async function ApStatementsPage({
 }) {
   const { company, locale } = await requireWorkspace();
   const params = await searchParams;
-  const period = await getWorkspacePeriod(params);
+  const period = await getWorkspacePeriod(company.id, params);
   const suppliers = await supplierOptions(company.id);
   const supplierId = params.supplierId ?? suppliers[0]?.value;
   let rows: Array<Record<string, string>> = [];

@@ -63,6 +63,8 @@ const FORBIDDEN_PUBLIC_NAMES = [
   "NEXT_PUBLIC_MYINVOIS_SANDBOX_CLIENT_SECRET",
   "NEXT_PUBLIC_MYINVOIS_PRODUCTION_CLIENT_SECRET",
   "NEXT_PUBLIC_APP_ENCRYPTION_KEY",
+  "NEXT_PUBLIC_CRON_SECRET",
+  "NEXT_PUBLIC_SUPABASE_DB_URL",
 ];
 
 export function assertNoPublicSecrets(
@@ -72,5 +74,20 @@ export function assertNoPublicSecrets(
     if (source[name]) {
       throw new Error(`${name} must not be exposed to the browser`);
     }
+  }
+  const publishable = source.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  if (publishable.startsWith("sb_secret_") || jwtRole(publishable) === "service_role") {
+    throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds a secret key");
+  }
+}
+
+function jwtRole(token: string): string | null {
+  const payload = token.split(".")[1];
+  if (!payload) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { role?: unknown };
+    return typeof decoded.role === "string" ? decoded.role : null;
+  } catch {
+    return null;
   }
 }

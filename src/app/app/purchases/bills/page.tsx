@@ -8,13 +8,14 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { displayMoney, todayIso } from "@/lib/workspace/format";
 import { accountOptions, supplierOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function BillsPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const [rows, suppliers, accounts] = await Promise.all([
     companySelect<{ id: string; bill_number: string | null; supplier_invoice_number: string; supplier_invoice_date: string; status: string; total: string }>(
       "supplier_bills",
@@ -29,7 +30,7 @@ export default async function BillsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "bills")} description="Pos bil mendebit belanja atau aset dan mengkredit pemiutang." />
-      <ActionForm action={createBillAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createBillAction} allowed={can("ap.bill.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pembekal" name="supplierId" options={suppliers} required />
         <Field label="No. invois pembekal" name="supplierInvoiceNumber" required />
         <Field label="Tarikh" name="invoiceDate" type="date" defaultValue={todayIso()} required />
@@ -46,8 +47,8 @@ export default async function BillsPage() {
             row.supplier_invoice_date,
             displayMoney(row.total),
             <StatusBadge key={row.id} status={row.status} />,
-            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postBillAction} id={row.id} label="Pos" /> : row.status === "posted" || row.status === "partially_paid" || row.status === "paid" ? (
-              <ActionForm key={`${row.id}-r`} action={reverseBillAction} submitLabel="Songsang">
+            row.status === "draft" || row.status === "approved" ? <InlineAction key={`${row.id}-p`} action={postBillAction} allowed={can("ap.bill.post")} id={row.id} label="Pos" /> : row.status === "posted" || row.status === "partially_paid" || row.status === "paid" ? (
+              <ActionForm key={`${row.id}-r`} action={reverseBillAction} allowed={can("ap.bill.reverse")} submitLabel="Songsang">
                 <input type="hidden" name="id" value={row.id} />
                 <Field label="Sebab" name="reason" required />
               </ActionForm>

@@ -9,6 +9,16 @@ import { displayMoney } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { getWorkspacePeriod } from "@/lib/workspace/period";
 
+const DOCUMENT_LABELS: Record<string, string> = {
+  opening: "Baki pembukaan",
+  invoice: "Invois",
+  credit_note: "Nota kredit",
+  credit_note_reversal: "Songsangan nota kredit",
+  debit_note: "Nota debit",
+  receipt: "Resit",
+  refund: "Bayaran balik",
+};
+
 export default async function ArStatementsPage({
   searchParams,
 }: {
@@ -16,7 +26,7 @@ export default async function ArStatementsPage({
 }) {
   const { company, locale } = await requireWorkspace();
   const params = await searchParams;
-  const period = await getWorkspacePeriod(params);
+  const period = await getWorkspacePeriod(company.id, params);
   const customers = await customerOptions(company.id);
   const customerId = params.customerId ?? customers[0]?.value;
   let rows: Array<Record<string, string>> = [];
@@ -30,10 +40,10 @@ export default async function ArStatementsPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t(locale, "statements")} description="Penyata hanya membaca dokumen yang telah dipos." />
+      <PageHeader title={t(locale, "statements")} description="Penyata membaca dokumen yang telah dipos. Nota kredit yang disongsangkan diimbangi pada tarikh songsangan." />
       <PeriodFilters locale={locale} period={period} />
       <form className="flex gap-2">
-        <select name="customerId" defaultValue={customerId} className="h-8 rounded-lg border px-2 text-sm">
+        <select name="customerId" aria-label="Pelanggan" defaultValue={customerId} className="h-8 rounded-lg border px-2 text-sm">
           {customers.map((customer) => (
             <option key={customer.value} value={customer.value}>{customer.label}</option>
           ))}
@@ -44,9 +54,10 @@ export default async function ArStatementsPage({
         <EmptyState title={t(locale, "emptyTitle")} body={t(locale, "emptyBody")} />
       ) : (
         <RecordTable
-          columns={["Tarikh", "Rujukan", "Debit", "Kredit", "Baki"]}
+          columns={["Tarikh", "Jenis", "Rujukan", "Debit", "Kredit", "Baki"]}
           rows={rows.map((row) => [
             row.entry_date ?? row.document_date ?? "—",
+            DOCUMENT_LABELS[row.document_type ?? ""] ?? row.document_type ?? "—",
             row.document_number ?? "—",
             displayMoney(row.debit ?? "0"),
             displayMoney(row.credit ?? "0"),

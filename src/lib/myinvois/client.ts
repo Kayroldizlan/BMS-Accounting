@@ -27,6 +27,17 @@ type TokenCache = {
 };
 
 const tokenCache = new Map<string, TokenCache>();
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { raw: text.slice(0, 2000) };
+  }
+}
 
 function credentialsFor(environment: MyInvoisEnvironment) {
   const env = readServerEnv();
@@ -82,14 +93,14 @@ export class MyInvoisClient {
   }
 
   async login(): Promise<string> {
-    const cached = tokenCache.get(this.environment);
-    if (cached && cached.expiresAt > Date.now() + 60_000) {
-      return cached.accessToken;
-    }
-
     const { clientId, clientSecret } = credentialsFor(this.environment);
     if (!clientId || !clientSecret) {
       throw new Error(`MyInvois ${this.environment} credentials are not configured`);
+    }
+    const cacheKey = `${this.environment}:${clientId}`;
+    const cached = tokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() + 60_000) {
+      return cached.accessToken;
     }
 
     const url = `${this.hosts().identityBaseUrl}${MYINVOIS_PATHS.login}`;
@@ -104,8 +115,9 @@ export class MyInvoisClient {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const payload = (await response.json()) as {
+    const payload = ((await readBody(response)) ?? {}) as {
       access_token?: string;
       expires_in?: number;
     };
@@ -131,7 +143,7 @@ export class MyInvoisClient {
     }
 
     const expiresIn = payload.expires_in ?? 3600;
-    tokenCache.set(this.environment, {
+    tokenCache.set(cacheKey, {
       accessToken: payload.access_token,
       expiresAt: Date.now() + expiresIn * 1000,
     });
@@ -164,9 +176,10 @@ export class MyInvoisClient {
       method,
       headers,
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const text = await response.text();
-    const parsed = text ? (JSON.parse(text) as unknown) : null;
+    if (response.status === 401) tokenCache.clear();
+    const parsed = await readBody(response);
 
     await record(this.sink, {
       environment: this.environment,

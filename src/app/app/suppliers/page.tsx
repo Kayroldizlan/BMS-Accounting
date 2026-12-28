@@ -6,11 +6,12 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function SuppliersPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const rows = await companySelect<{ id: string; supplier_code: string; registered_name: string; status: string }>(
     "suppliers",
     "id, supplier_code, registered_name, status",
@@ -21,7 +22,7 @@ export default async function SuppliersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "suppliers")} description="Induk pembekal syarikat aktif." />
-      <ActionForm action={createSupplierAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createSupplierAction} allowed={can("ap.supplier.create")} submitLabel={t(locale, "create")}>
         <Field label="Kod" name="code" required />
         <Field label="Nama berdaftar" name="name" required />
         <Field label="TIN" name="tin" />

@@ -7,11 +7,12 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { createReadClient } from "@/lib/supabase/read";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 
 export default async function SalesOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { company } = await requireWorkspace();
+  const { session, company } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const { id } = await params;
   const supabase = await createReadClient();
   const { data: order } = await supabase
@@ -55,7 +56,7 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
         ])}
       />
       {order.status === "open" && openLines.length > 0 ? (
-        <ActionForm action={fulfilOrderAction} submitLabel="Rekod pemenuhan">
+        <ActionForm action={fulfilOrderAction} allowed={can("ar.order.create")} submitLabel="Rekod pemenuhan">
           <input type="hidden" name="orderId" value={order.id} />
           <Field label="Tarikh pemenuhan" name="fulfilmentDate" type="date" defaultValue={todayIso()} required />
           {openLines.map((line) => (
@@ -72,7 +73,7 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
           <p className="text-sm">{row.fulfilment_number} · {row.fulfilment_date}</p>
           <StatusBadge status={row.status} />
           {row.status === "posted" ? (
-            <ActionForm action={reverseFulfilmentAction} submitLabel="Songsang pemenuhan">
+            <ActionForm action={reverseFulfilmentAction} allowed={can("ar.order.create")} submitLabel="Songsang pemenuhan">
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="orderId" value={order.id} />
               <Field label="Sebab" name="reason" required />

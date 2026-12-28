@@ -15,6 +15,7 @@ Date: 2026-12-24.
 - Opening balance form that posts through `post_opening_balances`
 - Fiscal period lock, unlock, close, and reopen actions on the financial-year screen
 - Multi-line entry for quotations, sales orders, sales invoices, credit notes, debit notes, purchase requisitions, purchase orders, supplier bills, supplier adjustments, and goods receipts
+- Correction panels for credit notes, stock movements, assets, depreciation, equity, cash sales, transfers, expenses, vouchers, and daily closing
 - Document correction UI on existing functions: cancel a draft or approved sales invoice, reverse a posted fulfilment, reverse a posted supplier bill, payment, goods receipt, and supplier adjustment
 - Sales order fulfilment from the order detail screen, using `fulfil_sales_order_result`. Fulfilment updates quantities only and does not post a journal.
 - Accepted quotations can be converted to a sales order through `convertQuotation`

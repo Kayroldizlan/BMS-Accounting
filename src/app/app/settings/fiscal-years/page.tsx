@@ -42,7 +42,7 @@ export default async function FiscalYearsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "fiscalYears")} description="Tahun kewangan ialah 1 April hingga 31 Mac. Tempoh dikunci atau ditutup selepas semakan." />
-      <ActionForm action={createFiscalYearAction} submitLabel={t(locale, "setupYear")}>
+      <ActionForm action={createFiscalYearAction} allowed={hasPermission(session, "period.lock")} submitLabel={t(locale, "setupYear")}>
         <Field label="Tahun mula" name="startYear" defaultValue="2026" required />
       </ActionForm>
       {rows.length === 0 ? (

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   acceptQuotation,
   allocateReceipt,
+  cancelReceipt,
   convertQuotation,
   createCreditNote,
   createCustomer,
@@ -17,6 +18,7 @@ import {
   postDebitNote,
   postReceipt,
   postSalesInvoice,
+  unallocateReceipt,
 } from "@/lib/ar/service";
 import { addDays, todayIso } from "@/lib/workspace/format";
 import { amountLines, optional, quantityPriceLines, required, runAction } from "@/app/actions/helpers";
@@ -36,6 +38,7 @@ export async function createCustomerAction(_state: ActionState, formData: FormDa
       email: optional(formData, "email") ?? null,
       phone: optional(formData, "phone") ?? null,
       tin: optional(formData, "tin") ?? null,
+      registrationNo: optional(formData, "registrationNo") ?? null,
     });
   });
 }
@@ -90,6 +93,8 @@ export async function createInvoiceAction(_state: ActionState, formData: FormDat
   await rejectDemoWrite();
   return runAction("/app/sales/invoices", async (companyId) => {
     const date = optional(formData, "invoiceDate") ?? todayIso();
+    const classificationCode = optional(formData, "classificationCode") ?? null;
+    if (classificationCode && !/^\d{3}$/.test(classificationCode)) throw new Error("Kod klasifikasi mesti tiga digit.");
     await createSalesInvoice({
       companyId,
       customerId: required(formData, "customerId"),
@@ -99,22 +104,26 @@ export async function createInvoiceAction(_state: ActionState, formData: FormDat
       exchangeRate: "1",
       priceMode: "exclusive",
       documentDiscount: "0",
-      lines: quantityPriceLines(formData),
+      lines: quantityPriceLines(formData).map((line) => ({ ...line, classificationCode })),
     });
   });
 }
 
 export async function postInvoiceAction(formData: FormData) {
   await rejectDemoWrite();
-  await postSalesInvoice(required(formData, "id"));
+  const id = required(formData, "id");
+  await postSalesInvoice(id);
   revalidatePath("/app/sales/invoices");
+  revalidatePath(`/app/sales/invoices/${id}`);
 }
 
 export async function cancelInvoiceAction(formData: FormData) {
   await rejectDemoWrite();
   const { cancelSalesInvoice } = await import("@/lib/ar/service");
-  await cancelSalesInvoice(required(formData, "id"));
+  const id = required(formData, "id");
+  await cancelSalesInvoice(id);
   revalidatePath("/app/sales/invoices");
+  revalidatePath(`/app/sales/invoices/${id}`);
 }
 
 export async function fulfilOrderAction(_state: ActionState, formData: FormData) {
@@ -157,10 +166,11 @@ export async function createCreditNoteAction(_state: ActionState, formData: Form
   });
 }
 
-export async function postCreditNoteAction(formData: FormData) {
-  await rejectDemoWrite();
-  await postCreditNote(required(formData, "id"));
-  revalidatePath("/app/sales/credit-notes");
+export async function postCreditNoteAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/sales/credit-notes", async () => {
+    await postCreditNote(required(formData, "id"));
+    revalidatePath("/app/sales/invoices");
+  });
 }
 
 export async function createDebitNoteAction(_state: ActionState, formData: FormData) {
@@ -211,5 +221,19 @@ export async function allocateReceiptAction(_state: ActionState, formData: FormD
   await rejectDemoWrite();
   return runAction("/app/receipts", async () => {
     await allocateReceipt(required(formData, "receiptId"), required(formData, "invoiceId"), required(formData, "amount"));
+  });
+}
+
+export async function unallocateReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
+  return runAction("/app/receipts", async () => {
+    await unallocateReceipt(required(formData, "id"));
+  });
+}
+
+export async function cancelReceiptAction(_state: ActionState, formData: FormData) {
+  await rejectDemoWrite();
+  return runAction("/app/receipts", async () => {
+    await cancelReceipt(required(formData, "id"), required(formData, "reason"));
   });
 }

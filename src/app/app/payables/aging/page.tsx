@@ -14,7 +14,7 @@ export default async function ApAgingPage({
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
   const { company, locale } = await requireWorkspace();
-  const period = await getWorkspacePeriod(await searchParams);
+  const period = await getWorkspacePeriod(company.id, await searchParams);
   let rows: Array<Record<string, string>> = [];
   try {
     rows = ((await apAging(company.id, period.to)) ?? []) as Array<Record<string, string>>;

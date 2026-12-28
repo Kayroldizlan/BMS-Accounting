@@ -15,7 +15,7 @@ export default async function CashBookPage({
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
   const { company, locale } = await requireWorkspace();
-  const period = await getWorkspacePeriod(await searchParams);
+  const period = await getWorkspacePeriod(company.id, await searchParams);
   const supabase = await createReadClient();
   const { data: settings } = await supabase.from("ops_settings").select("cash_account_id, bank_account_id").eq("company_id", company.id).maybeSingle();
   let rows: Array<Record<string, string>> = [];

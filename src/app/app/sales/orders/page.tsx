@@ -9,14 +9,15 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 import { customerOptions } from "@/lib/workspace/lookups";
 import { companySelect } from "@/lib/workspace/query";
 import { createReadClient } from "@/lib/supabase/read";
 
 export default async function SalesOrdersPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const [rows, customers] = await Promise.all([
     companySelect<{ id: string; order_number: string | null; order_date: string; status: string }>(
       "sales_orders",
@@ -36,7 +37,7 @@ export default async function SalesOrdersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "salesOrders")} description="Pesanan jualan tidak mengiktiraf hasil sehingga invois dipos." />
-      <ActionForm action={createOrderAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createOrderAction} allowed={can("ar.order.create")} submitLabel={t(locale, "create")}>
         <SelectField label="Pelanggan" name="customerId" options={customers} required />
         <Field label="Tarikh" name="orderDate" type="date" defaultValue={todayIso()} required />
         <DocumentLinesEditor mode="quantityPrice" />
@@ -54,7 +55,7 @@ export default async function SalesOrdersPage() {
         />
       )}
       {(fulfilments ?? []).filter((row) => row.status === "posted").map((row) => (
-        <ActionForm key={row.id} action={reverseFulfilmentAction} submitLabel={`Songsang ${row.fulfilment_number}`}>
+        <ActionForm key={row.id} action={reverseFulfilmentAction} allowed={can("ar.order.create")} submitLabel={`Songsang ${row.fulfilment_number}`}>
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="orderId" value={row.order_id} />
           <Field label="Sebab songsangan" name="reason" required />

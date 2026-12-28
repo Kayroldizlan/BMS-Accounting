@@ -9,6 +9,7 @@ import {
   type ArMyInvoisSource,
   type ArParty,
 } from "@/lib/myinvois/ar-mapping";
+import { derivedTaxPercent, taxPercent } from "@/lib/myinvois/readiness";
 
 function decimalText(value: string | number): string {
   return formatMoney(parseMoney(String(value)));
@@ -36,6 +37,7 @@ export async function prepareMyInvoisDocument(
     .maybeSingle();
   const { data: settings } = await supabase.from("ar_settings").select("*").eq("company_id", companyId).maybeSingle();
   if (!company || !settings) throw new Error("Company MyInvois profile is incomplete");
+  const defaultClassification: string | null = settings.default_classification_code ?? null;
 
   let customerId: string;
   let codeNumber: string;
@@ -76,8 +78,8 @@ export async function prepareMyInvoisDocument(
       unitPrice: String(line.unit_price),
       lineNet: String(line.line_net),
       taxAmount: String(line.tax_amount),
-      taxRate: String(line.tax_rate),
-      classificationCode: line.classification_code,
+      taxRate: taxPercent(line.tax_rate),
+      classificationCode: line.classification_code || defaultClassification,
     }));
   } else if (sourceType === "sales_credit_note") {
     const { data: note } = await supabase
@@ -86,7 +88,7 @@ export async function prepareMyInvoisDocument(
       .eq("id", sourceId)
       .eq("company_id", companyId)
       .maybeSingle();
-    if (!note?.credit_note_number) throw new Error("Posted credit note number is required");
+    if (!note?.credit_note_number || note.status !== "posted") throw new Error("Posted credit note number is required");
     const { data: invoice } = await supabase
       .from("sales_invoices")
       .select("invoice_number, currency, exchange_rate")
@@ -112,12 +114,12 @@ export async function prepareMyInvoisDocument(
     const { data: noteLines } = await supabase.from("sales_credit_note_lines").select("*").eq("credit_note_id", sourceId);
     lines = (noteLines ?? []).map((line) => ({
       description: line.description,
-      quantity: String(line.quantity),
-      unitPrice: String(line.amount),
+      quantity: "1",
+      unitPrice: subtractDecimal(line.amount, line.tax_amount),
       lineNet: subtractDecimal(line.amount, line.tax_amount),
       taxAmount: decimalText(line.tax_amount),
-      taxRate: "0",
-      classificationCode: "022",
+      taxRate: derivedTaxPercent(subtractDecimal(line.amount, line.tax_amount), line.tax_amount),
+      classificationCode: defaultClassification ?? "022",
     }));
   } else {
     const { data: note } = await supabase
@@ -155,11 +157,11 @@ export async function prepareMyInvoisDocument(
     lines = (noteLines ?? []).map((line) => ({
       description: line.description,
       quantity: "1",
-      unitPrice: String(line.amount),
+      unitPrice: subtractDecimal(line.amount, line.tax_amount),
       lineNet: subtractDecimal(line.amount, line.tax_amount),
       taxAmount: decimalText(line.tax_amount),
-      taxRate: "0",
-      classificationCode: "022",
+      taxRate: derivedTaxPercent(subtractDecimal(line.amount, line.tax_amount), line.tax_amount),
+      classificationCode: defaultClassification ?? "022",
     }));
   }
 

@@ -114,9 +114,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/app/settings/members", label: "members", permission: "member.read" },
       { href: "/app/settings/roles", label: "roles", permission: "role.read" },
       { href: "/app/settings/security", label: "security" },
+      { href: "/app/settings/myinvois", label: "myinvois", permission: "einvoice.read" },
       { href: "/app/import", label: "importData", permission: "ar.customer.create" },
       { href: "/app/subscription", label: "subscription" },
       { href: "/app/addons", label: "addons" },
     ],
   },
 ];
+
+export function visibleNavGroups(permissions: readonly string[], demo = false): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => demo || !item.permission || permissions.includes(item.permission)),
+  })).filter((group) => group.items.length > 0);
+}

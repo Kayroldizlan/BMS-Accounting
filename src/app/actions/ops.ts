@@ -4,21 +4,19 @@ import { revalidatePath } from "next/cache";
 
 import {
   addBankStatementLine,
-  createCashSale,
-  createCashTransfer,
-  createEquityEvent,
+  recordCashSale,
+  recordCashTransfer,
+  recordEquityEvent,
   createExpense,
   createFixedAsset,
   createProduct,
   matchBankStatementLine,
   postAssetDepreciation,
-  postCashSale,
-  postCashTransfer,
   postDailyClosing,
-  postEquityEvent,
   postExpense,
   postFixedAsset,
   postStockMovement,
+  unmatchBankStatementLine,
 } from "@/lib/ops/service";
 import { todayIso } from "@/lib/workspace/format";
 import { optional, required, runAction } from "@/app/actions/helpers";
@@ -49,7 +47,7 @@ export async function postStockAction(_state: ActionState, formData: FormData) {
       date: optional(formData, "date") ?? todayIso(),
       movementType: required(formData, "movementType"),
       quantity: required(formData, "quantity"),
-      unitCost: optional(formData, "unitCost") ?? "0",
+      unitCost: optional(formData, "unitCost"),
       reference: optional(formData, "reference"),
     });
   });
@@ -58,7 +56,7 @@ export async function postStockAction(_state: ActionState, formData: FormData) {
 export async function createCashSaleAction(_state: ActionState, formData: FormData) {
   await rejectDemoWrite();
   return runAction("/app/sales/cash", async (companyId) => {
-    const id = await createCashSale({
+    await recordCashSale({
       companyId,
       date: optional(formData, "date") ?? todayIso(),
       method: optional(formData, "method") ?? "cash",
@@ -67,7 +65,6 @@ export async function createCashSaleAction(_state: ActionState, formData: FormDa
       productId: optional(formData, "productId"),
       quantity: optional(formData, "quantity"),
     });
-    await postCashSale(String(id));
   });
 }
 
@@ -75,7 +72,7 @@ export async function createExpenseAction(_state: ActionState, formData: FormDat
   await rejectDemoWrite();
   const kind = (optional(formData, "documentKind") as "expense" | "voucher") ?? "expense";
   return runAction(kind === "voucher" ? "/app/vouchers" : "/app/expenses", async (companyId) => {
-    const id = await createExpense({
+    await createExpense({
       companyId,
       date: optional(formData, "date") ?? todayIso(),
       payee: required(formData, "payee"),
@@ -84,22 +81,28 @@ export async function createExpenseAction(_state: ActionState, formData: FormDat
       method: optional(formData, "method") ?? "cash",
       expenseAccountId: required(formData, "expenseAccountId"),
       documentKind: kind,
+      post: formData.get("post") === "1",
     });
-    if (formData.get("post") === "1") await postExpense(String(id));
   });
 }
 
-export async function postExpenseAction(formData: FormData) {
-  await rejectDemoWrite();
-  await postExpense(required(formData, "id"));
-  revalidatePath("/app/expenses");
-  revalidatePath("/app/vouchers");
+export async function postExpenseAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/expenses", async () => {
+    await postExpense(required(formData, "id"));
+    revalidatePath("/app/vouchers");
+  });
+}
+
+export async function postAssetAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/assets", async () => {
+    await postFixedAsset(required(formData, "assetId"), optional(formData, "postMethod") ?? "bank");
+  });
 }
 
 export async function createTransferAction(_state: ActionState, formData: FormData) {
   await rejectDemoWrite();
   return runAction("/app/transfers", async (companyId) => {
-    const id = await createCashTransfer({
+    await recordCashTransfer({
       companyId,
       date: optional(formData, "date") ?? todayIso(),
       fromAccountId: required(formData, "fromAccountId"),
@@ -107,14 +110,13 @@ export async function createTransferAction(_state: ActionState, formData: FormDa
       amount: required(formData, "amount"),
       description: optional(formData, "description") ?? "Pindahan",
     });
-    await postCashTransfer(String(id));
   });
 }
 
 export async function createEquityAction(_state: ActionState, formData: FormData) {
   await rejectDemoWrite();
   return runAction("/app/equity", async (companyId) => {
-    const id = await createEquityEvent({
+    await recordEquityEvent({
       companyId,
       date: optional(formData, "date") ?? todayIso(),
       eventType: required(formData, "eventType"),
@@ -122,14 +124,13 @@ export async function createEquityAction(_state: ActionState, formData: FormData
       method: optional(formData, "method") ?? "bank",
       description: required(formData, "description"),
     });
-    await postEquityEvent(String(id));
   });
 }
 
 export async function createAssetAction(_state: ActionState, formData: FormData) {
   await rejectDemoWrite();
   return runAction("/app/assets", async (companyId) => {
-    const id = await createFixedAsset({
+    await createFixedAsset({
       companyId,
       code: required(formData, "code"),
       name: required(formData, "name"),
@@ -137,17 +138,19 @@ export async function createAssetAction(_state: ActionState, formData: FormData)
       cost: required(formData, "cost"),
       residual: optional(formData, "residual") ?? "0",
       lifeMonths: Number(optional(formData, "lifeMonths") ?? "60"),
+      postMethod: formData.get("post") === "1" ? optional(formData, "method") ?? "bank" : undefined,
     });
-    if (formData.get("post") === "1") {
-      await postFixedAsset(String(id), optional(formData, "method") ?? "bank");
-    }
   });
 }
 
 export async function depreciateAssetAction(_state: ActionState, formData: FormData) {
   await rejectDemoWrite();
   return runAction("/app/assets", async () => {
-    await postAssetDepreciation(required(formData, "id"), optional(formData, "date") ?? todayIso(), required(formData, "amount"));
+    await postAssetDepreciation(
+      required(formData, "depreciationAssetId"),
+      optional(formData, "depreciationDate") ?? todayIso(),
+      required(formData, "depreciationAmount"),
+    );
   });
 }
 
@@ -180,5 +183,11 @@ export async function matchStatementLineAction(_state: ActionState, formData: Fo
   await rejectDemoWrite();
   return runAction("/app/reconciliation", async () => {
     await matchBankStatementLine(required(formData, "lineId"), required(formData, "journalLineId"));
+  });
+}
+
+export async function unmatchStatementLineAction(_state: ActionState, formData: FormData) {
+  return runAction("/app/reconciliation", async () => {
+    await unmatchBankStatementLine(required(formData, "id"));
   });
 }

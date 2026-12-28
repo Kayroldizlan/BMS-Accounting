@@ -1,5 +1,6 @@
 import "server-only";
 
+import { canReverseJournalSource } from "@/lib/accounting/corrections";
 import { assertBalancedJournal } from "@/lib/accounting/money";
 import type { draftJournalSchema, openingBalanceSchema } from "@/lib/accounting/schemas";
 import { createReadClient } from "@/lib/supabase/read";
@@ -102,7 +103,17 @@ export function postJournal(journalId: string) {
   return rpc("post_journal", { p_journal_id: journalId });
 }
 
-export function reverseJournal(journalId: string, reversalDate: string, reason: string) {
+export async function reverseJournal(journalId: string, reversalDate: string, reason: string) {
+  const supabase = await client();
+  const { data: journal, error } = await supabase
+    .from("journal_entries")
+    .select("source_type")
+    .eq("id", journalId)
+    .maybeSingle();
+  if (error || !journal) throw new Error("journal not found");
+  if (!canReverseJournalSource(journal.source_type)) {
+    throw new Error("Jurnal sistem hanya boleh dibetulkan melalui dokumen sumbernya");
+  }
   return rpc("reverse_journal", {
     p_journal_id: journalId,
     p_reversal_date: reversalDate,
@@ -161,7 +172,7 @@ export function generalLedger(args: {
 }) {
   return rpc("general_ledger", {
     p_company_id: args.companyId,
-    p_account_id: args.accountId ?? null,
+    p_account_id: args.accountId || null,
     p_from: args.from ?? null,
     p_to: args.to ?? null,
     p_fiscal_year_id: args.fiscalYearId ?? null,

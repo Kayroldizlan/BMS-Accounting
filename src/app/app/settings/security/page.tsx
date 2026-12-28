@@ -19,11 +19,17 @@ export default async function SecurityPage() {
   const { data: events } = canReadAudit
     ? await supabase
         .from("audit_events")
-        .select("id, action, entity_type, created_at")
+        .select("id, action, entity_type, actor_user_id, after_state, created_at")
         .eq("company_id", session.activeCompany.id)
         .order("created_at", { ascending: false })
-        .limit(20)
+        .limit(50)
     : { data: [] };
+
+  const actorIds = [...new Set((events ?? []).map((event) => event.actor_user_id).filter(Boolean))];
+  const { data: actors } = actorIds.length > 0
+    ? await supabase.from("profiles").select("id, full_name").in("id", actorIds)
+    : { data: [] };
+  const actorName = new Map((actors ?? []).map((actor) => [actor.id, actor.full_name || actor.id.slice(0, 8)]));
 
   return (
     <div className="space-y-6">
@@ -57,6 +63,8 @@ export default async function SecurityPage() {
             (events ?? []).map((event) => (
               <p key={event.id}>
                 {event.created_at} · {event.action} · {event.entity_type}
+                {event.actor_user_id ? ` · ${actorName.get(event.actor_user_id) ?? String(event.actor_user_id).slice(0, 8)}` : ""}
+                {typeof event.after_state?.reason === "string" ? ` · ${event.after_state.reason}` : ""}
               </p>
             ))
           )}

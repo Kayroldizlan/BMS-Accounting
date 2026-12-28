@@ -23,12 +23,11 @@ export default async function AppHomePage({
 }) {
   const { session, company, locale } = await requireWorkspace();
   const params = await searchParams;
-  const period = await getWorkspacePeriod(params);
+  const period = await getWorkspacePeriod(company.id, params);
   const supabase = await createReadClient();
 
-  const [{ count: accountCount }, { data: years }, customerCount, invoiceCount, billCount] = await Promise.all([
+  const [{ count: accountCount }, customerCount, invoiceCount, billCount] = await Promise.all([
     supabase.from("chart_of_accounts").select("id", { count: "exact", head: true }).eq("company_id", company.id),
-    supabase.from("fiscal_years").select("id, label, starts_on, ends_on").eq("company_id", company.id).order("starts_on"),
     companyCount("customers", company.id),
     companyCount("sales_invoices", company.id),
     companyCount("supplier_bills", company.id),
@@ -76,14 +75,18 @@ export default async function AppHomePage({
   }
 
   const needsChart = (accountCount ?? 0) === 0;
-  const needsYear = (years ?? []).length === 0;
+  const needsYear = !period.hasFiscalYear;
   const hasActivity = customerCount + invoiceCount + billCount > 0 || trialDebit !== "0.0000";
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t(locale, "dashboard")}
-        description={`${company.legalName} · ${period.yearLabel} · ${period.from} – ${period.to}`}
+        description={
+          period.hasFiscalYear
+            ? `${company.legalName} · ${period.yearLabel} · ${period.from} – ${period.to}`
+            : company.legalName
+        }
       />
       <PeriodFilters locale={locale} period={period} />
 

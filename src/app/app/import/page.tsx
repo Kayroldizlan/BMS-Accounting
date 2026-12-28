@@ -3,10 +3,11 @@ import { ActionForm } from "@/components/workspace/action-form";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SelectField } from "@/components/workspace/field";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 
 export default async function ImportPage() {
-  const { locale } = await requireWorkspace();
+  const { session, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "importData")} description="Tampal CSV dengan pengepala code,name. Pratonton tidak menyimpan rekod." />
@@ -25,9 +26,10 @@ export default async function ImportPage() {
           <textarea name="csv" required className="min-h-40 rounded-lg border p-2 font-mono text-xs" placeholder={"code,name\nC001,Contoh"} />
         </label>
       </ActionForm>
-      <ActionForm action={confirmImportAction} submitLabel={t(locale, "confirmImport")}>
+      <ActionForm action={confirmImportAction} allowed={can("ar.customer.create")} submitLabel={t(locale, "confirmImport")}>
         <SelectField
           label="Jenis"
+          id="importKindSecond"
           name="kind"
           options={[
             { value: "customers", label: "Pelanggan" },

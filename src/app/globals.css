@@ -128,3 +128,72 @@
     @apply font-sans;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  [data-print-hide],
+  nextjs-portal {
+    display: none !important;
+  }
+
+  .app-shell {
+    display: block !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  .app-shell main {
+    padding: 0 !important;
+  }
+
+  .sales-document {
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .sales-document,
+  .sales-document * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .sales-document-draft {
+    border: 1.5px solid #000 !important;
+    background: #fff !important;
+  }
+
+  .sales-document-table {
+    width: 100% !important;
+  }
+
+  .sales-document-table th,
+  .sales-document-table td {
+    border-bottom: 1px solid #000 !important;
+    white-space: nowrap;
+  }
+
+  .sales-document-table td:first-child,
+  .sales-document-table th:first-child {
+    white-space: normal;
+  }
+
+  .sales-document a {
+    text-decoration: none !important;
+  }
+}

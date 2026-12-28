@@ -10,12 +10,13 @@ import { PageHeader } from "@/components/workspace/page-header";
 import { RecordTable } from "@/components/workspace/record-table";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { t } from "@/lib/i18n/messages";
-import { requireWorkspace } from "@/lib/workspace/access";
+import { hasPermission, requireWorkspace } from "@/lib/workspace/access";
 import { todayIso } from "@/lib/workspace/format";
 import { companySelect } from "@/lib/workspace/query";
 
 export default async function RequisitionsPage() {
-  const { company, locale } = await requireWorkspace();
+  const { session, company, locale } = await requireWorkspace();
+  const can = (permission: string) => hasPermission(session, permission);
   const rows = await companySelect<{ id: string; requisition_number: string | null; requested_date: string; status: string; description: string | null }>(
     "purchase_requisitions",
     "id, requisition_number, requested_date, status, description",
@@ -26,7 +27,7 @@ export default async function RequisitionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t(locale, "requisitions")} description="Permintaan belian tidak mengepos jurnal." />
-      <ActionForm action={createRequisitionAction} submitLabel={t(locale, "create")}>
+      <ActionForm action={createRequisitionAction} allowed={can("ap.requisition.create")} submitLabel={t(locale, "create")}>
         <Field label="Tarikh" name="requestedDate" type="date" defaultValue={todayIso()} required />
         <Field label="Keterangan permintaan" name="requestDescription" />
         <DocumentLinesEditor mode="requisition" />
@@ -41,8 +42,8 @@ export default async function RequisitionsPage() {
             row.requested_date,
             <StatusBadge key={row.id} status={row.status} />,
             <div key={`${row.id}-a`} className="flex gap-2">
-              {row.status === "draft" ? <InlineAction action={submitRequisitionAction} id={row.id} label="Hantar" /> : null}
-              {row.status === "submitted" || row.status === "pending_approval" ? <InlineAction action={approveRequisitionAction} id={row.id} label="Lulus" /> : null}
+              {row.status === "draft" ? <InlineAction action={submitRequisitionAction} allowed={can("ap.requisition.submit")} id={row.id} label="Hantar" /> : null}
+              {row.status === "submitted" || row.status === "pending_approval" ? <InlineAction action={approveRequisitionAction} allowed={can("ap.requisition.approve")} id={row.id} label="Lulus" /> : null}
             </div>,
           ])}
         />

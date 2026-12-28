@@ -5,9 +5,12 @@ export async function companySelect<T extends Record<string, unknown>>(
   columns: string,
   companyId: string,
   order?: { column: string; ascending?: boolean },
+  filter?: { column: string; values: string[] },
 ): Promise<T[]> {
+  if (filter && filter.values.length === 0) return [];
   const supabase = await createReadClient();
   let query = supabase.from(table).select(columns).eq("company_id", companyId);
+  if (filter) query = query.in(filter.column, filter.values);
   if (order) {
     query = query.order(order.column, { ascending: order.ascending ?? false });
   }
